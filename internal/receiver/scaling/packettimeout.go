@@ -13,12 +13,7 @@ import (
 
 // Changes packet deadline value based on how often buckets are being timed out
 func scaleTimeouts(ctx context.Context, metricStore *metrics.Registry, interval time.Duration, asmMgr *assembler.Manager) {
-	// No scaling if we are at the min/max
 	currentDeadline := asmMgr.Config.PacketDeadline.Load()
-	if currentDeadline <= int64(global.DefaultMinPacketDeadline) ||
-		currentDeadline >= int64(global.DefaultMaxPacketDeadline) {
-		return
-	}
 
 	// Search params
 	const pastNIntervals = 5
@@ -83,11 +78,17 @@ func scaleTimeouts(ctx context.Context, metricStore *metrics.Registry, interval 
 
 	deadlineDur := time.Duration(currentDeadline)
 	if stepUp {
+		if deadlineDur >= global.DefaultMaxPacketDeadline {
+			return
+		}
 		newDeadline := deadlineDur + 10*time.Millisecond
 		asmMgr.Config.PacketDeadline.Store(int64(newDeadline))
 		logctx.LogEvent(ctx, logctx.VerbosityProgress, logctx.InfoLog,
 			"Scaled up packet deadline time from %dms to %dms\n", deadlineDur.Milliseconds(), newDeadline)
 	} else if stepDown {
+		if deadlineDur <= global.DefaultMinPacketDeadline {
+			return
+		}
 		newDeadline := deadlineDur - 10*time.Millisecond
 		asmMgr.Config.PacketDeadline.Store(int64(newDeadline))
 		logctx.LogEvent(ctx, logctx.VerbosityProgress, logctx.InfoLog,

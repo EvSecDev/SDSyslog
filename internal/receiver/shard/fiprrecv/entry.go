@@ -118,7 +118,7 @@ func (instance *Instance) Stop() {
 
 	// Grab all metrics for a summary log
 	metrics := instance.CollectMetrics(1 * time.Minute)
-	var totalConns, totalAcceptedFrags, totalRejectedFrags int
+	var totalConns, totalAcceptedFrags, totalRejectedFrags uint64
 	for _, metric := range metrics {
 		total, ok := metric.Value.Raw.(uint64)
 		if !ok {
@@ -127,11 +127,11 @@ func (instance *Instance) Stop() {
 
 		switch metric.Name {
 		case MTTotalConns:
-			totalConns += int(total)
+			totalConns += total
 		case MTAcceptedFrags:
-			totalAcceptedFrags += int(total)
+			totalAcceptedFrags += total
 		case MTRejectedFrags:
-			totalRejectedFrags += int(total)
+			totalRejectedFrags += total
 		}
 	}
 	logctx.LogStdInfo(instance.ctx, "FIPR Receiver Summary: TotalConnections=%d, TotalFragments=%d, TotalRejectedFragments=%d\n",

@@ -115,4 +115,25 @@ func (instance *Instance) Stop() {
 	}
 
 	instance.wg.Wait()
+
+	// Grab all metrics for a summary log
+	metrics := instance.CollectMetrics(1 * time.Minute)
+	var totalConns, totalAcceptedFrags, totalRejectedFrags int
+	for _, metric := range metrics {
+		total, ok := metric.Value.Raw.(uint64)
+		if !ok {
+			continue
+		}
+
+		switch metric.Name {
+		case MTTotalConns:
+			totalConns += int(total)
+		case MTAcceptedFrags:
+			totalAcceptedFrags += int(total)
+		case MTRejectedFrags:
+			totalRejectedFrags += int(total)
+		}
+	}
+	logctx.LogStdInfo(instance.ctx, "FIPR Receiver Summary: TotalConnections=%d, TotalFragments=%d, TotalRejectedFragments=%d\n",
+		totalConns, totalAcceptedFrags, totalRejectedFrags)
 }

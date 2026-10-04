@@ -12,6 +12,12 @@ type MetricStorage struct {
 	RejectedFragments atomic.Uint64 // Number of remote inbound fragments rejected
 }
 
+const (
+	MTTotalConns    string = "total_connections"
+	MTAcceptedFrags string = "accepted_fragments"
+	MTRejectedFrags string = "rejected_fragments"
+)
+
 func (instance *Instance) CollectMetrics(interval time.Duration) (collection []*metrics.Metric) {
 	// Read and clear
 	totalConns := instance.Metrics.Connections.Swap(0)
@@ -23,7 +29,7 @@ func (instance *Instance) CollectMetrics(interval time.Duration) (collection []*
 
 	collection = []*metrics.Metric{
 		{
-			Name:        "total_connections",
+			Name:        MTTotalConns,
 			Description: "Total connections from any remote shard",
 			Namespace:   instance.Namespace,
 			Value: metrics.MetricValue{
@@ -35,7 +41,7 @@ func (instance *Instance) CollectMetrics(interval time.Duration) (collection []*
 			Timestamp: recordTime,
 		},
 		{
-			Name:        "accepted_fragments",
+			Name:        MTAcceptedFrags,
 			Description: "Total number of accepted remote fragments in the interval",
 			Namespace:   instance.Namespace,
 			Value: metrics.MetricValue{
@@ -47,7 +53,7 @@ func (instance *Instance) CollectMetrics(interval time.Duration) (collection []*
 			Timestamp: recordTime,
 		},
 		{
-			Name:        "rejected_fragments",
+			Name:        MTRejectedFrags,
 			Description: "Total number of rejected remote fragments in the interval",
 			Namespace:   instance.Namespace,
 			Value: metrics.MetricValue{

@@ -134,6 +134,8 @@ func (instance *Instance) Stop() {
 			totalRejectedFrags += total
 		}
 	}
-	logctx.LogStdInfo(instance.ctx, "FIPR Receiver Summary: TotalConnections=%d, TotalFragments=%d, TotalRejectedFragments=%d\n",
-		totalConns, totalAcceptedFrags, totalRejectedFrags)
+	if totalConns > 0 || totalAcceptedFrags > 0 || totalRejectedFrags > 0 {
+		logctx.LogStdInfo(instance.ctx, "FIPR Receiver Summary: TotalConnections=%d, TotalFragments=%d, TotalRejectedFragments=%d\n",
+			totalConns, totalAcceptedFrags, totalRejectedFrags)
+	}
 }

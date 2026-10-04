@@ -163,6 +163,7 @@ func WaitUntilEmptySocket(conn *net.UDPConn) (remainingBytes int, err error) {
 	}
 
 	// Retry loop with exponential backoff
+	start := time.Now()
 	for range maxIterations {
 		remainingBytes, err = unix.IoctlGetInt(fd, fionread)
 		if err != nil {
@@ -193,6 +194,6 @@ func WaitUntilEmptySocket(conn *net.UDPConn) (remainingBytes int, err error) {
 	}
 
 	// Timed out
-	err = fmt.Errorf("timed out waiting for drain (%d iterations)", maxIterations)
+	err = fmt.Errorf("timed out waiting for drain (%d iterations over %s)", maxIterations, time.Since(start).String())
 	return
 }

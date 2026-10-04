@@ -158,5 +158,6 @@ func LoadProgram(ctx context.Context) (err error) {
 		return
 	}
 
+	logctx.LogStdInfo(ctx, "eBPF program loaded successfully: listener sockets are draining-enabled\n")
 	return
 }

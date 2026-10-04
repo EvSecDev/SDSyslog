@@ -172,6 +172,7 @@ func WaitUntilEmptySocket(conn *net.UDPConn) (remainingBytes int, err error) {
 		if remainingBytes == 0 {
 			zeroStreak++
 			if zeroStreak >= successfulStreakCount {
+				// Success
 				return
 			}
 		} else {
@@ -192,5 +193,6 @@ func WaitUntilEmptySocket(conn *net.UDPConn) (remainingBytes int, err error) {
 	}
 
 	// Timed out
+	err = fmt.Errorf("timed out waiting for drain (%d iterations)", maxIterations)
 	return
 }

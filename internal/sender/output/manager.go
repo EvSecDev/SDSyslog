@@ -67,8 +67,8 @@ func (config *ManagerConfig) validate() (err error) {
 	if config.MaxInstanceCount.Load() == 0 {
 		err = fmt.Errorf("empty MaxQueueCapacity")
 	}
-	if config.MinInstanceCount.Load() >= config.MaxInstanceCount.Load() {
-		err = fmt.Errorf("minimum instance count cannot be equal to or less than max instance count")
+	if config.MinInstanceCount.Load() > config.MaxInstanceCount.Load() {
+		err = fmt.Errorf("minimum instance count cannot be less than max instance count")
 	}
 	if config.SourceAddress == nil {
 		err = fmt.Errorf("empty source address")

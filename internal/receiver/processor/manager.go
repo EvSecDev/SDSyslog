@@ -61,8 +61,8 @@ func (config *ManagerConfig) validate() (err error) {
 	if config.MaxInstanceCount.Load() == 0 {
 		err = fmt.Errorf("empty MaxInstanceCount")
 	}
-	if config.MinInstanceCount.Load() >= config.MaxInstanceCount.Load() {
-		err = fmt.Errorf("minimum instance count cannot be equal to or less than max instance count")
+	if config.MinInstanceCount.Load() > config.MaxInstanceCount.Load() {
+		err = fmt.Errorf("minimum instance count cannot be less than max instance count")
 	}
 	if config.PastMsgCutoff == 0 {
 		err = fmt.Errorf("empty past message cutoff time")

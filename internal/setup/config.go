@@ -231,8 +231,6 @@ func CreateSendTemplateConfig(filepath string) (err error) {
 	}()
 
 	var newCfg sender.JSONOptions
-	newCfg.AutoScaling.Enabled = true
-	newCfg.AutoScaling.PollInterval = parsing.Duration(5 * time.Second)
 	newCfg.AutoScaling.MinOutputs = 2
 	newCfg.AutoScaling.MinAssemblers = 2
 	newCfg.AutoScaling.MaxOutputs = 16

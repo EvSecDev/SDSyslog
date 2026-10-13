@@ -231,15 +231,6 @@ func (opts *JSONOptions) setDefaults() {
 		}
 	}
 
-	// Scaling
-	if time.Duration(opts.AutoScaling.PollInterval) < 1*time.Second {
-		opts.AutoScaling.PollInterval = parsing.Duration(100 * time.Millisecond) // Enforced minimum
-	}
-	if time.Duration(opts.AutoScaling.PollInterval) > 1*time.Minute {
-		// Longer times are not useful
-		opts.AutoScaling.PollInterval = parsing.Duration(1 * time.Minute)
-	}
-
 	// Maximums
 	logicalCPUCount := runtime.NumCPU()
 	maxCPU := global.MaxValue(logicalCPUCount)

@@ -7,7 +7,6 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"runtime"
 	"sdsyslog/internal/atomics"
 	"sdsyslog/internal/global"
 	"sdsyslog/internal/iomodules/internallogger"
@@ -19,7 +18,6 @@ import (
 	"sdsyslog/internal/sender/ingest"
 	"sdsyslog/internal/sender/metrics"
 	"sdsyslog/internal/sender/output"
-	"sdsyslog/internal/sender/scaling"
 	"strconv"
 	"time"
 )
@@ -156,20 +154,6 @@ func (daemon *Daemon) Start() (err error) {
 
 	logctx.LogEvent(daemon.ctx, logctx.VerbosityProgress, logctx.InfoLog,
 		"Metric collection instance started successfully\n")
-
-	// Autoscaler
-	if daemon.opts.AutoScaling.Enabled {
-		scaler := scaling.New(daemon.metricsCollector.Registry,
-			time.Duration(daemon.opts.AutoScaling.PollInterval),
-			daemon.Mgrs,
-			runtime.NumCPU())
-		workerCtx := daemon.ctx
-		daemon.wg.Go(func() {
-			scaler.Run(workerCtx)
-		})
-		logctx.LogEvent(daemon.ctx, logctx.VerbosityProgress, logctx.InfoLog,
-			"Autoscaler instance started successfully\n")
-	}
 
 	// Metric Server
 	if daemon.opts.Metrics.EnableQueryServer {

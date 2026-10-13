@@ -41,16 +41,14 @@ type JSONOptions struct {
 		QueryServerPort   int              `json:"HTTPQueryServerPort"`
 	} `json:"metrics"`
 	AutoScaling struct {
-		Enabled               bool             `json:"enabled"`
-		PollInterval          parsing.Duration `json:"pollInterval"`
-		MinOutputs            global.MinValue  `json:"minOutputs,omitempty"`
-		MaxOutputs            global.MaxValue  `json:"maxOutputs,omitempty"`
-		MinAssemblers         global.MinValue  `json:"minAssemblers,omitempty"`
-		MaxAssemblers         global.MaxValue  `json:"maxAssemblers,omitempty"`
-		MinOutputQueueSize    global.MinValue  `json:"minOutputQueueSize,omitempty"`
-		MaxOutputQueueSize    global.MaxValue  `json:"maxOutputQueueSize,omitempty"`
-		MinAssemblerQueueSize global.MinValue  `json:"minAssemblerQueueSize,omitempty"`
-		MaxAssemblerQueueSize global.MaxValue  `json:"maxAssemblerQueueSize,omitempty"`
+		MinOutputs            global.MinValue `json:"minOutputs,omitempty"`
+		MaxOutputs            global.MaxValue `json:"maxOutputs,omitempty"`
+		MinAssemblers         global.MinValue `json:"minAssemblers,omitempty"`
+		MaxAssemblers         global.MaxValue `json:"maxAssemblers,omitempty"`
+		MinOutputQueueSize    global.MinValue `json:"minOutputQueueSize,omitempty"`
+		MaxOutputQueueSize    global.MaxValue `json:"maxOutputQueueSize,omitempty"`
+		MinAssemblerQueueSize global.MinValue `json:"minAssemblerQueueSize,omitempty"`
+		MaxAssemblerQueueSize global.MaxValue `json:"maxAssemblerQueueSize,omitempty"`
 	} `json:"autoscaling"`
 	Throttling struct {
 		Enabled              bool             `json:"enabled"`

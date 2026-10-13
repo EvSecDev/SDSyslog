@@ -69,8 +69,8 @@ func TestRecvConstantFlow(t *testing.T) {
 	newRecvJSONCfg.Metrics.MaxAge = parsing.Duration(5 * time.Minute)
 	newRecvJSONCfg.Metrics.EnableQueryServer = false
 	newRecvJSONCfg.AutoScaling.Enabled = true
-	newRecvJSONCfg.AutoScaling.PollInterval = parsing.Duration(2 * global.DefaultMinPacketDeadline)
-	newRecvJSONCfg.AutoScaling.MinListeners = 2
+	newRecvJSONCfg.AutoScaling.MinListeners = 4
+	newRecvJSONCfg.AutoScaling.MaxListeners = 4 // Disable scaling - tests cannot properly drain kernel UDP socket buffer
 	newRecvJSONCfg.AutoScaling.MinProcessors = 2
 	newRecvJSONCfg.AutoScaling.MinDefrags = 2
 	daemon, err := setupRecvDaemon(globalCtx, newRecvJSONCfg, testDir, priv, recvOutput)

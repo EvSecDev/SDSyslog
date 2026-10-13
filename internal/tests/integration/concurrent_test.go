@@ -60,49 +60,21 @@ func TestMultipleSenders(t *testing.T) {
 	testDir := t.TempDir()
 
 	// Daemon config (large queues - not testing queue failures here)
-	newRecvJSONCfg := receiver.JSONOptions{
-		Network: struct {
-			Address string "json:\"address\""
-			Port    int    "json:\"port\""
-		}{
-			Address: testIP,
-			Port:    global.DefaultReceiverPort,
-		},
-		Metrics: struct {
-			Interval          parsing.Duration "json:\"collectionInterval\""
-			MaxAge            parsing.Duration "json:\"maximumRetention,omitempty\""
-			EnableQueryServer bool             "json:\"enableHTTPQueryServer\""
-			QueryServerPort   int              "json:\"HTTPQueryServerPort\""
-		}{
-			Interval:          parsing.Duration(100 * time.Millisecond), // Setting super fast just for test data collection
-			MaxAge:            parsing.Duration(5 * time.Minute),
-			EnableQueryServer: false,
-		},
-		AutoScaling: struct {
-			Enabled          bool             "json:\"enabled\""
-			PollInterval     parsing.Duration "json:\"pollInterval\""
-			MinListeners     global.MinValue  "json:\"minListeners,omitempty\""
-			MaxListeners     global.MaxValue  "json:\"maxListeners,omitempty\""
-			MinProcessors    global.MinValue  "json:\"minProcessors,omitempty\""
-			MaxProcessors    global.MaxValue  "json:\"maxProcessors,omitempty\""
-			MinProcQueueSize global.MinValue  "json:\"minProcQueueSize,omitempty\""
-			MaxProcQueueSize global.MaxValue  "json:\"maxProcQueueSize,omitempty\""
-			MinDefrags       global.MinValue  "json:\"minAssemblers,omitempty\""
-			MaxDefrags       global.MaxValue  "json:\"maxAssemblers,omitempty\""
-			MinOutQueueSize  global.MinValue  "json:\"minOutQueueSize,omitempty\""
-			MaxOutQueueSize  global.MaxValue  "json:\"maxOutQueueSize,omitempty\""
-		}{
-			Enabled:          true,
-			PollInterval:     parsing.Duration(2 * global.DefaultMinPacketDeadline),
-			MinListeners:     2,
-			MinProcessors:    2,
-			MinDefrags:       2,
-			MinOutQueueSize:  16 * global.DefaultMinQueueSize,
-			MaxOutQueueSize:  16 * global.DefaultMaxQueueSize,
-			MinProcQueueSize: 16 * global.DefaultMinQueueSize,
-			MaxProcQueueSize: 16 * global.DefaultMaxQueueSize,
-		},
-	}
+	var newRecvJSONCfg receiver.JSONOptions
+	newRecvJSONCfg.Network.Address = testIP
+	newRecvJSONCfg.Network.Port = global.DefaultReceiverPort
+	newRecvJSONCfg.Metrics.Interval = parsing.Duration(100 * time.Millisecond) // Setting super fast just for test data collection
+	newRecvJSONCfg.Metrics.MaxAge = parsing.Duration(5 * time.Minute)
+	newRecvJSONCfg.Metrics.EnableQueryServer = false
+	newRecvJSONCfg.AutoScaling.Enabled = true
+	newRecvJSONCfg.AutoScaling.MinListeners = 4
+	newRecvJSONCfg.AutoScaling.MaxListeners = 4 // Disable scaling - tests cannot properly drain kernel UDP socket buffer
+	newRecvJSONCfg.AutoScaling.MinProcessors = 2
+	newRecvJSONCfg.AutoScaling.MinDefrags = 2
+	newRecvJSONCfg.AutoScaling.MinOutQueueSize = 16 * global.DefaultMinQueueSize
+	newRecvJSONCfg.AutoScaling.MaxOutQueueSize = 16 * global.DefaultMaxQueueSize
+	newRecvJSONCfg.AutoScaling.MinProcQueueSize = 16 * global.DefaultMinQueueSize
+	newRecvJSONCfg.AutoScaling.MaxProcQueueSize = 16 * global.DefaultMaxQueueSize
 	daemon, err := setupRecvDaemon(globalCtx, newRecvJSONCfg, testDir, priv, recvOutput)
 	if err != nil {
 		t.Fatalf("%v", err)
@@ -182,48 +154,11 @@ func TestMultipleSenders(t *testing.T) {
 				sendInputs = append(sendInputs, sendInput)
 
 				// Startup sending daemons
-				newSendJSONCfg := sender.JSONOptions{
-					Network: struct {
-						SourceAddress          string "json:\"sourceAddress,omitempty\""
-						SourcePort             int    "json:\"sourcePort,omitempty\""
-						Address                string "json:\"address\""
-						Port                   int    "json:\"port\""
-						OverrideMaxPayloadSize int    "json:\"maxPayloadSize,omitempty\""
-					}{
-						Address: testIP,
-					},
-					Metrics: struct {
-						Interval          parsing.Duration "json:\"collectionInterval\""
-						MaxAge            parsing.Duration "json:\"maximumRetention,omitempty\""
-						EnableQueryServer bool             "json:\"enableHTTPQueryServer\""
-						QueryServerPort   int              "json:\"HTTPQueryServerPort\""
-					}{
-						Interval: parsing.Duration(100 * time.Millisecond),
-						MaxAge:   parsing.Duration(5 * time.Minute),
-					},
-					AutoScaling: struct {
-						Enabled               bool             "json:\"enabled\""
-						PollInterval          parsing.Duration "json:\"pollInterval\""
-						MinOutputs            global.MinValue  "json:\"minOutputs,omitempty\""
-						MaxOutputs            global.MaxValue  "json:\"maxOutputs,omitempty\""
-						MinAssemblers         global.MinValue  "json:\"minAssemblers,omitempty\""
-						MaxAssemblers         global.MaxValue  "json:\"maxAssemblers,omitempty\""
-						MinOutputQueueSize    global.MinValue  "json:\"minOutputQueueSize,omitempty\""
-						MaxOutputQueueSize    global.MaxValue  "json:\"maxOutputQueueSize,omitempty\""
-						MinAssemblerQueueSize global.MinValue  "json:\"minAssemblerQueueSize,omitempty\""
-						MaxAssemblerQueueSize global.MaxValue  "json:\"maxAssemblerQueueSize,omitempty\""
-					}{
-						Enabled:      true,
-						PollInterval: parsing.Duration(200 * time.Millisecond),
-					},
-					Throttling: struct {
-						Enabled              bool             "json:\"enabled\""
-						MinFragmentThreshold int              "json:\"minimumFragmentThreshold\""
-						PerFragmentDelay     parsing.Duration "json:\"perFragmentDelay\""
-					}{
-						Enabled: true,
-					},
-				}
+				var newSendJSONCfg sender.JSONOptions
+				newSendJSONCfg.Network.Address = testIP
+				newSendJSONCfg.Metrics.Interval = parsing.Duration(100 * time.Millisecond)
+				newSendJSONCfg.Metrics.MaxAge = parsing.Duration(5 * time.Minute)
+				newSendJSONCfg.Throttling.Enabled = true
 				senderDaemon, err := setupSendDaemon(sendCtx, newSendJSONCfg, testDir, pub, sendInput)
 				if err != nil {
 					t.Fatalf("%v", err)

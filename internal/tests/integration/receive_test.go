@@ -33,6 +33,9 @@ func TestRecvConstantFlow(t *testing.T) {
 		t.Fatalf("failed to get network interface list for local system: %v", err)
 	}
 	testIP := findLocalTestIP(ifaces)
+	if testIP == "" {
+		t.Fatalf("failed to find valid test IP (non-loopback)")
+	}
 
 	maxPayloadSize, err := network.FindSendingMaxUDPPayload(testIP)
 	if err != nil {

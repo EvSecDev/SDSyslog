@@ -2,96 +2,52 @@ package scaling
 
 import (
 	"context"
-	"sdsyslog/internal/calc"
 	"sdsyslog/internal/global"
 	"sdsyslog/internal/logctx"
-	"sdsyslog/internal/metrics"
-	"sdsyslog/internal/receiver/assembler"
-	"sdsyslog/internal/receiver/shard"
 	"time"
 )
 
 // Changes packet deadline value based on how often buckets are being timed out
-func scaleTimeouts(ctx context.Context, metricStore *metrics.Registry, interval time.Duration, asmMgr *assembler.Manager) {
-	currentDeadline := asmMgr.Config.PacketDeadline.Load()
+func (instance *Instance) scaleTimeouts(ctx context.Context) {
+	currentDeadline := time.Duration(instance.Managers.Assembler.Config.PacketDeadline.Load())
 
-	// Search params
-	const pastNIntervals = 5
-	start := time.Now().Add(-time.Duration(pastNIntervals) * interval)
-	end := time.Now()
-
-	// Aggregated across all instances
-	aggSumSpacing := make([][]uint64, pastNIntervals)
-	aggFragments := make([][]uint64, pastNIntervals)
-	aggTimeouts := make([][]uint64, pastNIntervals)
-
-	for _, id := range asmMgr.RoutingView.GetNonDrainingIDs() {
-		ns := []string{logctx.NSRecv, logctx.NSmDefrag, id}
-
-		sumSpacingMetrics := metricStore.Search(shard.MTTimeBtwFragments, ns, start, end)
-		fragmentsMetrics := metricStore.Search(shard.MTPushCnt, ns, start, end)
-		timeoutsMetrics := metricStore.Search(shard.MTTimedOutBuckets, ns, start, end)
-
-		if len(sumSpacingMetrics) < pastNIntervals ||
-			len(fragmentsMetrics) < pastNIntervals ||
-			len(timeoutsMetrics) < pastNIntervals {
+	var totalTimedOut uint64
+	nonDrainingIDs := instance.Managers.Assembler.RoutingView.GetNonDrainingIDs()
+	for _, shardID := range nonDrainingIDs {
+		shardInst := instance.Managers.Assembler.RoutingView.GetShard(shardID)
+		if shardInst == nil {
 			continue
 		}
-
-		// Keep only last N intervals
-		sumSpacingMetrics = sumSpacingMetrics[len(sumSpacingMetrics)-pastNIntervals:]
-		fragmentsMetrics = fragmentsMetrics[len(fragmentsMetrics)-pastNIntervals:]
-		timeoutsMetrics = timeoutsMetrics[len(timeoutsMetrics)-pastNIntervals:]
-
-		// Aggregate per interval
-		for intervalIndex := range pastNIntervals {
-			if v, ok := sumSpacingMetrics[intervalIndex].Value.Raw.(uint64); ok {
-				aggSumSpacing[intervalIndex] = append(aggSumSpacing[intervalIndex], v)
-			}
-			if v, ok := fragmentsMetrics[intervalIndex].Value.Raw.(uint64); ok {
-				aggFragments[intervalIndex] = append(aggFragments[intervalIndex], v)
-			}
-			if v, ok := timeoutsMetrics[intervalIndex].Value.Raw.(uint64); ok {
-				aggTimeouts[intervalIndex] = append(aggTimeouts[intervalIndex], v)
-			}
-		}
+		totalTimedOut += shardInst.Metrics.TimedOutBuckets.Load()
 	}
 
-	// Compute trimmed mean for each interval
-	finalSumSpacing := make([]uint64, pastNIntervals)
-	finalFragments := make([]uint64, pastNIntervals)
-	finalTimeouts := make([]uint64, pastNIntervals)
-
-	for intervalIndex := range pastNIntervals {
-		if len(aggSumSpacing[intervalIndex]) > 0 {
-			finalSumSpacing[intervalIndex] = calc.TrimmedMeanUint64(aggSumSpacing[intervalIndex], 0.10)
-		}
-		if len(aggFragments[intervalIndex]) > 0 {
-			finalFragments[intervalIndex] = calc.TrimmedMeanUint64(aggFragments[intervalIndex], 0.10)
-		}
-		if len(aggTimeouts[intervalIndex]) > 0 {
-			finalTimeouts[intervalIndex] = calc.TrimmedMeanUint64(aggTimeouts[intervalIndex], 0.10)
-		}
-	}
-
-	stepUp, stepDown := shard.TrendLatency(finalSumSpacing, finalFragments, finalTimeouts)
-
-	deadlineDur := time.Duration(currentDeadline)
-	if stepUp {
-		if deadlineDur >= global.DefaultMaxPacketDeadline {
+	if totalTimedOut > 0 {
+		if currentDeadline >= global.DefaultMaxPacketDeadline {
 			return
 		}
-		newDeadline := deadlineDur + 10*time.Millisecond
-		asmMgr.Config.PacketDeadline.Store(int64(newDeadline))
-		logctx.LogEvent(ctx, logctx.VerbosityProgress, logctx.InfoLog,
-			"Scaled up packet deadline time from %dms to %dms\n", deadlineDur.Milliseconds(), newDeadline)
-	} else if stepDown {
-		if deadlineDur <= global.DefaultMinPacketDeadline {
+		if time.Since(instance.lastTimeoutScale) < currentDeadline {
+			// Protect routing algorithm from multi-step scaling within packet deadline
 			return
 		}
-		newDeadline := deadlineDur - 10*time.Millisecond
-		asmMgr.Config.PacketDeadline.Store(int64(newDeadline))
+		instance.lastTimeoutScale = time.Now()
+		newDeadline := currentDeadline + 10*time.Millisecond
+		instance.Managers.Assembler.Config.PacketDeadline.Store(int64(newDeadline))
 		logctx.LogEvent(ctx, logctx.VerbosityProgress, logctx.InfoLog,
-			"Scaled down packet deadline time from %dms to %dms\n", deadlineDur.Milliseconds(), newDeadline)
+			"Scaled up packet deadline from %dms to %dms (%d buckets timed out)\n",
+			currentDeadline.Milliseconds(), newDeadline.Milliseconds(), totalTimedOut)
+	} else {
+		if currentDeadline <= global.DefaultMinPacketDeadline {
+			return
+		}
+		if time.Since(instance.lastTimeoutScale) < currentDeadline {
+			// Protect routing algorithm from multi-step scaling within packet deadline
+			return
+		}
+		instance.lastTimeoutScale = time.Now()
+		newDeadline := currentDeadline - 10*time.Millisecond
+		instance.Managers.Assembler.Config.PacketDeadline.Store(int64(newDeadline))
+		logctx.LogEvent(ctx, logctx.VerbosityProgress, logctx.InfoLog,
+			"Scaled down packet deadline from %dms to %dms\n",
+			currentDeadline.Milliseconds(), newDeadline.Milliseconds())
 	}
 }

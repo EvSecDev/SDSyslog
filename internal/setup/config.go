@@ -356,7 +356,8 @@ func CreateRecvTemplateConfig(filepath string) (err error) {
 
 	var newCfg receiver.JSONOptions
 	newCfg.AutoScaling.Enabled = true
-	newCfg.AutoScaling.PollInterval = parsing.Duration(5 * time.Second)
+	newCfg.AutoScaling.PPSBaseline = receiver.PacketsPerSecondScale
+	newCfg.AutoScaling.PPSMeasureInterval = receiver.PPSMeasureInterval
 	newCfg.AutoScaling.MinListeners = 2
 	newCfg.AutoScaling.MinProcessors = 2
 	newCfg.AutoScaling.MinDefrags = 2

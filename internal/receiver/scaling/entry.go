@@ -3,14 +3,12 @@ package scaling
 
 import (
 	"context"
-	"sdsyslog/internal/metrics"
 	"sdsyslog/internal/receiver/shared"
 	"time"
 )
 
-func New(metricRegistry *metrics.Registry, interval time.Duration, managers shared.Managers) (new *Instance) {
+func New(interval time.Duration, managers shared.Managers) (new *Instance) {
 	new = &Instance{
-		MetricStore:  metricRegistry,
 		PollInterval: interval,
 		Managers:     managers,
 	}
@@ -18,26 +16,56 @@ func New(metricRegistry *metrics.Registry, interval time.Duration, managers shar
 }
 
 func (instance *Instance) Run(ctx context.Context) {
-	ticker := time.NewTicker(instance.PollInterval)
-	defer ticker.Stop()
-
+	currentMode := sleeping
+	var ticker *time.Ticker
+	var tailCh <-chan time.Time
 	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-			// Listeners
-			scaleListener(ctx, instance.MetricStore, instance.PollInterval, instance.Managers.Input)
-
-			// Processors
-			scaleProcessor(ctx, instance.MetricStore, instance.PollInterval, instance.Managers.Proc)
-
-			// Assemblers+Shards
-			scaleAssembler(ctx, instance.MetricStore, instance.PollInterval, instance.Managers.Assembler)
-			scaleTimeouts(ctx, instance.MetricStore, instance.PollInterval, instance.Managers.Assembler)
-
-			// Output Queue
-			instance.Managers.Output.Inbox.ScaleCapacity(ctx)
+		switch currentMode {
+		case sleeping:
+			select {
+			case <-instance.Managers.Input.WakeScaler():
+				select {
+				case <-instance.Managers.Input.WakeScaler():
+				default:
+				}
+				currentMode = active
+				ticker = time.NewTicker(instance.PollInterval)
+			case <-ctx.Done():
+				return
+			}
+		case active, tail:
+			select {
+			case <-ticker.C:
+				instance.scaleListener(ctx)
+				instance.scaleProcessor(ctx)
+				instance.Managers.Proc.Inbox.ScaleCapacity(ctx)
+				instance.scaleAssembler(ctx)
+				instance.scaleTimeouts(ctx)
+				instance.Managers.Output.Inbox.ScaleCapacity(ctx)
+			case <-instance.Managers.Input.WakeScaler():
+				select {
+				case <-instance.Managers.Input.WakeScaler():
+				default:
+				}
+				currentMode = active
+				tailCh = nil
+			case <-instance.Managers.Input.SleepScaler():
+				select {
+				case <-instance.Managers.Input.SleepScaler():
+				default:
+				}
+				if currentMode == active {
+					currentMode = tail
+					tailCh = time.After(15 * time.Second)
+				}
+			case <-tailCh:
+				ticker.Stop()
+				currentMode = sleeping
+				tailCh = nil
+			case <-ctx.Done():
+				ticker.Stop()
+				return
+			}
 		}
 	}
 }

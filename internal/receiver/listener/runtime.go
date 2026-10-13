@@ -9,6 +9,16 @@ import (
 	"time"
 )
 
+// Used by scaler to wait for listener to encounter high volume of traffic.
+func (manager *Manager) WakeScaler() (wakeScaler <-chan struct{}) {
+	return manager.wakeScaler
+}
+
+// Used by scaler to stop polling when listener volume is below threshold.
+func (manager *Manager) SleepScaler() (sleepScaler <-chan struct{}) {
+	return manager.sleepScaler
+}
+
 // Create additional ingest instance
 func (manager *Manager) AddInstance() (id int, err error) {
 	if manager == nil {
@@ -92,38 +102,39 @@ func (manager *Manager) RemoveLastInstance() (removedID int) {
 				"Listener %d: failed to set socket as draining: %w\n", removedID, err)
 		}
 
-		// Wait for drain
+		// Wait for drain.
+		// With eBPF, this ensures that there is nothing left to read (new packets already cannot arrive)
+		// Without eBPF, this is just a heuristic. It attempts to time a silent period in the network, but guarantees nothing.
 		dataLeft, err = network.WaitUntilEmptySocket(ingestInstance.conn)
 		if err != nil {
 			logctx.LogStdErr(manager.ctx,
-				"Listener %d: failed to check current socket buffer size: %w\n", removedID, err)
+				"Listener %d: failed to wait for socket buffer drain: %w\n", removedID, err)
 		}
 	}
 	if ingestInstance.cancel != nil {
 		ingestInstance.cancel()
 	}
 	if ingestInstance.conn != nil {
-		// Required for listener to process cancellation when blocked
+		// Kick the listener read up to the context-is-cancelled block
+		err := ingestInstance.conn.SetReadDeadline(time.Now())
+		if err != nil {
+			logctx.LogStdErr(manager.ctx,
+				"Listener %d: failed to set read deadline for socket (worker shutdown might timeout): %w\n", removedID, err)
+		}
 
-		// Closing with timeout
-		// Small chance that it causes deadlocks on shutdown due to close not breaking blocking read syscall
-		closeWaitTime := 2 * time.Second
+		// Worker unblocked, bound the wait for its cleanup
 		done := make(chan struct{})
 		go func() {
-			err := ingestInstance.conn.Close()
-			if err != nil {
-				logctx.LogStdErr(manager.ctx,
-					"Listener %d: failed to close socket: %w\n", removedID, err)
-			}
+			ingestInstance.wg.Wait()
 			close(done)
 		}()
 
+		shutdownTimeout := 2 * time.Second
 		select {
 		case <-done:
-		case <-time.After(closeWaitTime):
-			// Leaving as info print as it's neither warning nor error
-			logctx.LogStdInfo(manager.ctx, "Timeout: listener socket did not close within %v seconds after cancellation (no error)\n",
-				closeWaitTime.Seconds())
+		case <-time.After(shutdownTimeout):
+			logctx.LogStdWarn(manager.ctx, "Timeout: listener worker did not shutdown within %v seconds after cancellation\n",
+				shutdownTimeout.Seconds())
 			return
 		}
 	}
@@ -132,7 +143,5 @@ func (manager *Manager) RemoveLastInstance() (removedID int) {
 		logctx.LogStdWarn(manager.ctx,
 			"Listener %d: Socket was closed with %d bytes left in the buffer\n", removedID, dataLeft)
 	}
-
-	ingestInstance.wg.Wait()
 	return
 }

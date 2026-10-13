@@ -1,81 +1,51 @@
+//nolint:dupl // intentionally mirrors assembler.go structure
 package scaling
 
 import (
 	"context"
-	"sdsyslog/internal/calc"
 	"sdsyslog/internal/logctx"
-	"sdsyslog/internal/metrics"
-	"sdsyslog/internal/receiver/assembler"
-	"sdsyslog/internal/receiver/shard"
-	"strings"
 	"time"
 )
 
-func scaleAssembler(ctx context.Context, metricStore *metrics.Registry, interval time.Duration, asmMgr *assembler.Manager) {
-	// Grab required info
-	instanceCount := len(asmMgr.RoutingView.GetNonDrainingIDs())
+func (instance *Instance) scaleAssembler(ctx context.Context) {
+	routingView := instance.Managers.Assembler.RoutingView
+	nonDrainingIDs := routingView.GetNonDrainingIDs()
+	currentCount := len(nonDrainingIDs)
+	minCount := int(instance.Managers.Assembler.Config.MinInstanceCount.Load())
+	maxCount := int(instance.Managers.Assembler.Config.MaxInstanceCount.Load())
 
-	// No scaling if we are at the min/max
-	if instanceCount == int(asmMgr.Config.MaxInstanceCount.Load()) ||
-		instanceCount == int(asmMgr.Config.MinInstanceCount.Load()) {
-		return
-	}
-
-	const pastNIntervals = 5
-
-	// Get the last x scaling polling intervals worth of load data and average
-	instValues := make([][]uint64, 0, instanceCount)
-
-	for _, id := range asmMgr.RoutingView.GetNonDrainingIDs() {
-		metricResults := metricStore.Search(
-			shard.MTTotalBuckets,
-			[]string{logctx.NSRecv, logctx.NSmDefrag, id},
-			time.Now().Add(-time.Duration(pastNIntervals)*interval),
-			time.Now(),
-		)
-
-		if len(metricResults) < pastNIntervals {
-			// Not enough data, skip this instance
+	var totalBuckets uint64
+	for _, shardID := range nonDrainingIDs {
+		shardInst := routingView.GetShard(shardID)
+		if shardInst == nil {
 			continue
 		}
-
-		// Keep only last x entries
-		metricResults = metricResults[len(metricResults)-pastNIntervals:]
-
-		// Extract raw uint64 values for this instance
-		vals := make([]uint64, pastNIntervals)
-		for index, metric := range metricResults {
-			var ok bool
-			vals[index], ok = metric.Value.Raw.(uint64)
-			if !ok {
-				logctx.LogStdErr(ctx, "Failed to type assert metric %s (%s) to uint64: value=%+v type=%T\n",
-					metric.Name, strings.Join(metric.Namespace, "/"), metric.Value.Raw, metric.Value.Raw)
-				return
-			}
-		}
-
-		instValues = append(instValues, vals)
+		totalBuckets += shardInst.Metrics.TotalBuckets.Load()
 	}
 
-	values := make([]uint64, pastNIntervals)
-
-	for intervalIndex := range pastNIntervals {
-		column := make([]uint64, 0, len(instValues))
-		for _, inst := range instValues {
-			column = append(column, inst[intervalIndex])
+	if totalBuckets >= assemblerBucketScaleUp {
+		// No scaling if we are at the max
+		if currentCount >= maxCount {
+			return
 		}
-
-		values[intervalIndex] = calc.TrimmedMeanUint64(column, 0.10)
-	}
-
-	// Determine scaling direction
-	scaleUp, scaleDown := shard.Trend(values)
-
-	if scaleUp {
-		newID := asmMgr.AddInstance()
-		logctx.LogEvent(ctx, logctx.VerbosityProgress, logctx.InfoLog, "Scaled up assembler (added id %s)\n", newID)
-	} else if scaleDown {
-		delID := asmMgr.RemoveOldestInstance()
-		logctx.LogEvent(ctx, logctx.VerbosityProgress, logctx.InfoLog, "Scaled down assembler (removed id %s)\n", delID)
+		if time.Since(instance.lastAssemblerScale) < minScaleInterval {
+			return
+		}
+		instance.lastAssemblerScale = time.Now()
+		newID := instance.Managers.Assembler.AddInstance()
+		logctx.LogEvent(ctx, logctx.VerbosityProgress, logctx.InfoLog,
+			"Scaled up assembler (added id %s, total buckets %d)\n", newID, totalBuckets)
+	} else if totalBuckets <= assemblerBucketScaleDown {
+		// No scaling if we are at the min
+		if currentCount <= minCount {
+			return
+		}
+		if time.Since(instance.lastAssemblerScale) < minScaleInterval {
+			return
+		}
+		instance.lastAssemblerScale = time.Now()
+		removedID := instance.Managers.Assembler.RemoveOldestInstance()
+		logctx.LogEvent(ctx, logctx.VerbosityProgress, logctx.InfoLog,
+			"Scaled down assembler (removed id %s, total buckets %d)\n", removedID, totalBuckets)
 	}
 }

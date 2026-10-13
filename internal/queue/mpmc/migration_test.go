@@ -372,7 +372,7 @@ func TestQueueMigration_ContinuousNoDataLoss(t *testing.T) {
 
 	<-producerDone
 
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(2 * time.Second)
 	for time.Now().Before(deadline) {
 		if popped.Load() >= int64(numItems) {
 			break

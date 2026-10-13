@@ -1,12 +1,12 @@
 {
   "tests": {
     "ConcurrentSenders": {
-      "lastCommitPct": 45.2,
-      "lastBuildPct": 45.2
+      "lastCommitPct": 44.9,
+      "lastBuildPct": 44.9
     },
     "Internal": {
-      "lastCommitPct": 34.8,
-      "lastBuildPct": 34.8
+      "lastCommitPct": 35,
+      "lastBuildPct": 35
     },
     "Package": {
       "lastCommitPct": 81.3,
@@ -17,8 +17,8 @@
       "lastBuildPct": 47.5
     },
     "SendReceivePipeline": {
-      "lastCommitPct": 45.3,
-      "lastBuildPct": 45.3
+      "lastCommitPct": 44.9,
+      "lastBuildPct": 44.9
     }
   }
 }

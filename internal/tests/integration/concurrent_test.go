@@ -36,6 +36,9 @@ func TestMultipleSenders(t *testing.T) {
 		t.Fatalf("failed to get network interface list for local system: %v", err)
 	}
 	testIP := findLocalTestIP(ifaces)
+	if testIP == "" {
+		t.Fatalf("failed to find valid test IP (non-loopback)")
+	}
 
 	// Mock persistent keys
 	var cryptoSuite uint8 = 1
@@ -54,7 +57,7 @@ func TestMultipleSenders(t *testing.T) {
 	globalCtx = logctx.New(globalCtx, "global", logVerbosity, globalCtx.Done())
 
 	// Mock in/out buffer
-	recvOutput := NewPipeBuffer(2 * 1024 * 1024) // 2MB buffer
+	recvOutput := NewPipeBuffer(10 * 1024 * 1024) // 10MB buffer
 
 	// Mocking real config files
 	testDir := t.TempDir()
@@ -72,9 +75,9 @@ func TestMultipleSenders(t *testing.T) {
 	newRecvJSONCfg.AutoScaling.MinProcessors = 2
 	newRecvJSONCfg.AutoScaling.MinDefrags = 2
 	newRecvJSONCfg.AutoScaling.MinOutQueueSize = 16 * global.DefaultMinQueueSize
-	newRecvJSONCfg.AutoScaling.MaxOutQueueSize = 16 * global.DefaultMaxQueueSize
+	newRecvJSONCfg.AutoScaling.MaxOutQueueSize = 64 * global.DefaultMaxQueueSize
 	newRecvJSONCfg.AutoScaling.MinProcQueueSize = 16 * global.DefaultMinQueueSize
-	newRecvJSONCfg.AutoScaling.MaxProcQueueSize = 16 * global.DefaultMaxQueueSize
+	newRecvJSONCfg.AutoScaling.MaxProcQueueSize = 64 * global.DefaultMaxQueueSize
 	daemon, err := setupRecvDaemon(globalCtx, newRecvJSONCfg, testDir, priv, recvOutput)
 	if err != nil {
 		t.Fatalf("%v", err)
@@ -96,7 +99,7 @@ func TestMultipleSenders(t *testing.T) {
 	}
 
 	// Test cases
-	// Can't get too crazy here - local network kernel buffer becomes bottleneck (drops packets)
+	// Can't get too crazy here - local network kernel buffer becomes bottleneck (silently drops packets)
 	testCases := []struct {
 		name           string
 		inputText      string

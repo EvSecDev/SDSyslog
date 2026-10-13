@@ -25,6 +25,8 @@ func (config *ManagerConfig) NewManager(ctx context.Context, dataOut *mpmc.Queue
 
 	new = &Manager{
 		Config:      config,
+		wakeScaler:  make(chan struct{}, 1),
+		sleepScaler: make(chan struct{}, 1),
 		outbox:      dataOut,
 		replayCache: newReplayCacheWithShards(int(config.MaxInstanceCount.Load()), int64(config.ReplayProtectionWindow.Seconds())),
 		ctx:         ctx,
@@ -56,6 +58,12 @@ func (config *ManagerConfig) validate() (err error) {
 	}
 	if config.replayCleanInterval == 0 {
 		err = fmt.Errorf("empty replayCleanInterval")
+	}
+	if config.PacketsPerSecondScale == 0 {
+		err = fmt.Errorf("empty PacketsPerSecondScale")
+	}
+	if config.PPSMeasureInterval == 0 {
+		err = fmt.Errorf("empty PPSMeasureInterval")
 	}
 	return
 }

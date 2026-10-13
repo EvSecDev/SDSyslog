@@ -133,6 +133,8 @@ func (daemon *Daemon) Start() (err error) {
 	inMgrConf := &listener.ManagerConfig{
 		ListenSocket:           daemon.cfg.sourceSocket,
 		ReplayProtectionWindow: time.Duration(daemon.opts.ReplayProtection.ProtectionWindow),
+		PacketsPerSecondScale:  daemon.opts.AutoScaling.PPSBaseline,
+		PPSMeasureInterval:     daemon.opts.AutoScaling.PPSMeasureInterval,
 	}
 	inMgrConf.MaxInstanceCount.Store(uint32(daemon.opts.AutoScaling.MaxListeners)) //nolint:gosec // G115: config value bounded
 	inMgrConf.MinInstanceCount.Store(uint32(daemon.opts.AutoScaling.MinListeners)) //nolint:gosec // G115: config value bounded
@@ -170,9 +172,10 @@ func (daemon *Daemon) Start() (err error) {
 
 	// Autoscaler
 	if daemon.opts.AutoScaling.Enabled {
-		scaler := scaling.New(daemon.metricsCollector.Registry,
-			time.Duration(daemon.opts.AutoScaling.PollInterval),
-			daemon.Mgrs)
+		scaler := scaling.New(
+			ScalingPollInterval,
+			daemon.Mgrs,
+		)
 		workerCtx := daemon.ctx
 		daemon.wg.Go(func() {
 			scaler.Run(workerCtx)

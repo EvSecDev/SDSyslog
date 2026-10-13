@@ -55,18 +55,19 @@ type JSONOptions struct {
 		QueryServerPort   int              `json:"HTTPQueryServerPort"`
 	} `json:"metrics"`
 	AutoScaling struct {
-		Enabled          bool             `json:"enabled"`
-		PollInterval     parsing.Duration `json:"pollInterval"`
-		MinListeners     global.MinValue  `json:"minListeners,omitempty"`
-		MaxListeners     global.MaxValue  `json:"maxListeners,omitempty"`
-		MinProcessors    global.MinValue  `json:"minProcessors,omitempty"`
-		MaxProcessors    global.MaxValue  `json:"maxProcessors,omitempty"`
-		MinProcQueueSize global.MinValue  `json:"minProcQueueSize,omitempty"`
-		MaxProcQueueSize global.MaxValue  `json:"maxProcQueueSize,omitempty"`
-		MinDefrags       global.MinValue  `json:"minAssemblers,omitempty"`
-		MaxDefrags       global.MaxValue  `json:"maxAssemblers,omitempty"`
-		MinOutQueueSize  global.MinValue  `json:"minOutQueueSize,omitempty"`
-		MaxOutQueueSize  global.MaxValue  `json:"maxOutQueueSize,omitempty"`
+		Enabled            bool            `json:"enabled"`
+		PPSBaseline        int             `json:"baselinePacketsPerSecond,omitempty"`
+		PPSMeasureInterval int             `json:"baselinePPSMeasureBatch,omitempty"`
+		MinListeners       global.MinValue `json:"minListeners,omitempty"`
+		MaxListeners       global.MaxValue `json:"maxListeners,omitempty"`
+		MinProcessors      global.MinValue `json:"minProcessors,omitempty"`
+		MaxProcessors      global.MaxValue `json:"maxProcessors,omitempty"`
+		MinProcQueueSize   global.MinValue `json:"minProcQueueSize,omitempty"`
+		MaxProcQueueSize   global.MaxValue `json:"maxProcQueueSize,omitempty"`
+		MinDefrags         global.MinValue `json:"minAssemblers,omitempty"`
+		MaxDefrags         global.MaxValue `json:"maxAssemblers,omitempty"`
+		MinOutQueueSize    global.MinValue `json:"minOutQueueSize,omitempty"`
+		MaxOutQueueSize    global.MaxValue `json:"maxOutQueueSize,omitempty"`
 	} `json:"autoscaling"`
 }
 

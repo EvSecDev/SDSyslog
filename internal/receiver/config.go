@@ -73,8 +73,11 @@ func (opts *JSONOptions) setDefaults() {
 	}
 
 	// Scaling
-	if opts.AutoScaling.PollInterval == 0 {
-		opts.AutoScaling.PollInterval = parsing.Duration(5 * time.Second)
+	if opts.AutoScaling.PPSBaseline == 0 {
+		opts.AutoScaling.PPSBaseline = PacketsPerSecondScale
+	}
+	if opts.AutoScaling.PPSMeasureInterval == 0 {
+		opts.AutoScaling.PPSMeasureInterval = PPSMeasureInterval
 	}
 	// Maximums
 	logicalCPUCount := runtime.NumCPU()
@@ -159,16 +162,6 @@ func (opts *JSONOptions) setDefaults() {
 	}
 	if opts.Metrics.Interval == 0 {
 		opts.Metrics.Interval = parsing.Duration(15 * time.Second)
-	}
-
-	// Scaler
-	if time.Duration(opts.AutoScaling.PollInterval) < 1*time.Second {
-		// Protect routing algorithm from multi-step scaling within packet deadline
-		opts.AutoScaling.PollInterval = parsing.Duration(2 * global.DefaultMaxPacketDeadline)
-	}
-	if time.Duration(opts.AutoScaling.PollInterval) > 1*time.Minute {
-		// Longer times are not useful
-		opts.AutoScaling.PollInterval = parsing.Duration(1 * time.Minute)
 	}
 }
 

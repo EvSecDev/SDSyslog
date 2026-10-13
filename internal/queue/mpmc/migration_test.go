@@ -5,6 +5,7 @@ import (
 	"sdsyslog/internal/global"
 	"sdsyslog/internal/logctx"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -302,5 +303,92 @@ func TestQueueMigration_EmptyAtMutation(t *testing.T) {
 				t.Errorf("items not consumed: %v", producedMap)
 			}
 		})
+	}
+}
+
+func TestQueueMigration_ContinuousNoDataLoss(t *testing.T) {
+	const (
+		initialSize  = 64
+		numItems     = 100000
+		migrateEvery = 200 * time.Microsecond
+	)
+
+	queue, err := New[uint64]([]string{logctx.NSTest}, initialSize, 2, global.DefaultMaxQueueSize)
+	if err != nil {
+		t.Fatalf("failed to create queue: %v", err)
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+
+	var pushed, popped atomic.Int64
+	var expectedSum, actualSum atomic.Int64
+	producerDone := make(chan struct{})
+
+	go func() {
+		defer close(producerDone)
+		for i := uint64(1); i <= numItems; i++ {
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				default:
+				}
+				err := queue.Push(i, 8)
+				if err == nil {
+					break
+				}
+				time.Sleep(time.Microsecond)
+			}
+			pushed.Add(1)
+			expectedSum.Add(int64(i))
+		}
+	}()
+
+	var consumerWG sync.WaitGroup
+	consumerWG.Go(func() {
+		for {
+			val, ok := queue.Pop(ctx)
+			if !ok {
+				return
+			}
+			popped.Add(1)
+			actualSum.Add(int64(val))
+		}
+	})
+
+	go func() {
+		ticker := time.NewTicker(migrateEvery)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				_ = queue.mutateSize(128)
+			}
+		}
+	}()
+
+	<-producerDone
+
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		if popped.Load() >= int64(numItems) {
+			break
+		}
+		time.Sleep(time.Millisecond)
+	}
+
+	cancel()
+	consumerWG.Wait()
+
+	got := popped.Load()
+	if got != int64(numItems) {
+		t.Fatalf("data loss: pushed %d, popped %d (lost %d)", int64(numItems), got, int64(numItems)-got)
+	}
+	got = actualSum.Load()
+	if got != expectedSum.Load() {
+		t.Fatalf("corruption: expected sum %d, got %d", expectedSum.Load(), got)
 	}
 }

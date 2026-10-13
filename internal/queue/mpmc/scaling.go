@@ -4,8 +4,6 @@ import (
 	"context"
 	"sdsyslog/internal/logctx"
 	"sdsyslog/internal/parsing"
-
-	"github.com/pbnjay/memory"
 )
 
 // Resizes queue if nearing capacity limit or heavily unused
@@ -14,38 +12,20 @@ func (container *Queue[T]) ScaleCapacity(ctx context.Context) {
 	currentCapacity := activeQueue.Size
 	currentDepth := activeQueue.Metrics.Depth.Load()
 
-	// At minimum limit, nothing to do
-	if currentCapacity <= int(container.minimumSize) {
-		return
-	}
-	// At maximum limit, nothing to do
-	if currentCapacity >= int(container.maximumSize) {
-		return
-	}
-
-	// Check memory usage
-	availMem := memory.FreeMemory()
-	currentByteSize := activeQueue.Metrics.Bytes.Load()
-	currentSizePerItem := currentByteSize / parsing.ToUint64(currentCapacity)
-
-	// Estimate new queue maximum memory size in bytes
-	expectedMaxNewQueueMemSize := parsing.ToUint64(nextPowerOfTwo(currentCapacity)) * currentSizePerItem
-
 	utilization := float64(currentDepth) / float64(currentCapacity) * 100
 	// Decide direction
 	var scaleUp, scaleDown bool
 	if utilization >= 90 {
-		// No scaling up when near system memory limit
-		if availMem > 0 && expectedMaxNewQueueMemSize > availMem {
-			return
-		}
-
 		scaleUp = true
 	} else if utilization <= 2 {
 		scaleDown = true
 	}
 
 	if scaleUp {
+		// At maximum limit, nothing to do
+		if currentCapacity >= int(container.maximumSize) {
+			return
+		}
 		newSize := parsing.ToUint64(nextPowerOfTwo(currentCapacity + 1))
 
 		err := container.mutateSize(newSize)
@@ -57,6 +37,10 @@ func (container *Queue[T]) ScaleCapacity(ctx context.Context) {
 		logctx.LogEvent(ctx, logctx.VerbosityProgress, logctx.InfoLog,
 			"Scaled up queue from %d to %d capacity\n", currentCapacity, nextPowerOfTwo(currentCapacity))
 	} else if scaleDown {
+		// At minimum limit, nothing to do
+		if currentCapacity <= int(container.minimumSize) {
+			return
+		}
 		newSize := parsing.ToUint64(prevPowerOfTwo(currentCapacity))
 
 		err := container.mutateSize(newSize)

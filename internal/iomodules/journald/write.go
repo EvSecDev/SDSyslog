@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"sdsyslog/internal/iomodules"
 	"sdsyslog/internal/logctx"
 	"sdsyslog/pkg/protocol"
 	"strconv"
@@ -14,6 +15,11 @@ import (
 // Writes log message and associated metadata to systemd journald
 func (mod *OutModule) Write(ctx context.Context, msg *protocol.Payload) (entriesWritten int, err error) {
 	if mod == nil {
+		return
+	}
+	err = iomodules.ValidateExternalMessage(msg)
+	if err != nil {
+		err = fmt.Errorf("illegal message: %w", err)
 		return
 	}
 

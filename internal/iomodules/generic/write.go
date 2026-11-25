@@ -2,11 +2,18 @@ package generic
 
 import (
 	"context"
+	"fmt"
+	"sdsyslog/internal/iomodules"
 	"sdsyslog/pkg/protocol"
 )
 
 func (mod *OutModule) Write(ctx context.Context, msg *protocol.Payload) (entriesWritten int, err error) {
 	if mod == nil {
+		return
+	}
+	err = iomodules.ValidateExternalMessage(msg)
+	if err != nil {
+		err = fmt.Errorf("illegal message: %w", err)
 		return
 	}
 

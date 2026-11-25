@@ -2,6 +2,8 @@ package file
 
 import (
 	"context"
+	"fmt"
+	"sdsyslog/internal/iomodules"
 	"sdsyslog/pkg/protocol"
 	"slices"
 	"strings"
@@ -11,6 +13,11 @@ import (
 // Writes log message and associated metadata in one line to configured file
 func (mod *OutModule) Write(ctx context.Context, msg *protocol.Payload) (linesWritten int, err error) {
 	if mod == nil {
+		return
+	}
+	err = iomodules.ValidateExternalMessage(msg)
+	if err != nil {
+		err = fmt.Errorf("illegal message: %w", err)
 		return
 	}
 

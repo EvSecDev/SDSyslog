@@ -159,6 +159,9 @@ func (mod *InModule) processFileChunk(ctx context.Context, lineBuf *[]byte, buf 
 
 		msg := parseLine(string(*lineBuf), mod.localHostname)
 
+		// Clean message to ensure it contains no reserved internal-use-only parts
+		iomodules.SanitizeExternalMessage(msg)
+
 		msg.Fields[iomodules.CtxKey] = strings.Join(logctx.GetTagList(ctx), "/")
 
 		var dropMsg bool

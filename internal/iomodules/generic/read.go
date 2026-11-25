@@ -52,6 +52,8 @@ func (mod *InModule) read() {
 			Data:      line,
 			Timestamp: time.Now(),
 		}
+		// Clean message to ensure it contains no reserved internal-use-only parts
+		iomodules.SanitizeExternalMessage(msg)
 
 		mod.metrics.CompleteReads.Add(1)
 

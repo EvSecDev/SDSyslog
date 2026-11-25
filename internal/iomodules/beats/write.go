@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"sdsyslog/internal/global"
+	"sdsyslog/internal/iomodules"
 	"sdsyslog/pkg/protocol"
 	"strings"
 	"syscall"
@@ -16,6 +17,11 @@ import (
 // Writes log message and associated metadata to configured beats server
 func (mod *OutModule) Write(ctx context.Context, msg *protocol.Payload) (logsSent int, err error) {
 	if mod == nil {
+		return
+	}
+	err = iomodules.ValidateExternalMessage(msg)
+	if err != nil {
+		err = fmt.Errorf("illegal message: %w", err)
 		return
 	}
 

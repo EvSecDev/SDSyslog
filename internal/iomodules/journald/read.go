@@ -90,6 +90,9 @@ func (mod *InModule) reader() {
 			}
 			mod.metrics.LinesRead.Add(1)
 
+			// Clean message to ensure it contains no reserved internal-use-only parts
+			iomodules.SanitizeExternalMessage(msg)
+
 			msg.Fields[iomodules.CtxKey] = strings.Join(logctx.GetTagList(ctx), "/")
 
 			if len(mod.filters) > 0 {

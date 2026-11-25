@@ -85,6 +85,17 @@ func serializeAnyValue(value any) (valType uint8, data []byte, err error) {
 			err = fmt.Errorf("ContextInt64 field Value type mismatch: %T", value)
 			return
 		}
+	case reflect.Uint64:
+		valType = ContextUint64
+		val, ok := value.(uint64)
+		if !ok {
+			err = fmt.Errorf("failed to assert any value as uint64: value=%+v type=%T", value, value)
+			return
+		}
+		err = binary.Write(&buf, binary.BigEndian, val)
+		if err != nil {
+			return
+		}
 	case reflect.Float32:
 		valType = ContextFloat32
 		val, ok := value.(float32)
@@ -215,6 +226,17 @@ func deserializeAnyValue(valType uint8, data []byte) (value any, err error) {
 			return
 		}
 		var num int64
+		err = binary.Read(buf, binary.BigEndian, &num)
+		if err != nil {
+			return
+		}
+		value = num
+	case ContextUint64:
+		if len(data) != 8 {
+			err = fmt.Errorf("invalid uint64 length: %d", len(data))
+			return
+		}
+		var num uint64
 		err = binary.Read(buf, binary.BigEndian, &num)
 		if err != nil {
 			return

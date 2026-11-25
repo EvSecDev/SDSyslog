@@ -24,6 +24,7 @@ const (
 	ContextBool       uint8 = 0x07
 	ContextString     uint8 = 0x08
 	ContextSliceBytes uint8 = 0x09
+	ContextUint64     uint8 = 0x0A
 
 	// Protocol wire field lengths (variable)
 	minHostnameLen   int = 1

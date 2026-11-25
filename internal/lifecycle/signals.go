@@ -10,6 +10,7 @@ import (
 )
 
 type DaemonLike interface {
+	Restart(globalCtx context.Context) (newDaemon DaemonLike, err error)
 	Init(key []byte) (err error)
 	Start() (err error)
 	Shutdown()
@@ -110,14 +111,7 @@ func SignalHandler(ctx context.Context, daemonManager DaemonLike) {
 				// Start daemon back up
 				logctx.LogStdInfo(ctx,
 					"Restarting daemon after self update failure\n")
-				lerr = daemonManager.Init([]byte{}) // No private key since it was already initialized
-				if lerr != nil {
-					logctx.LogEvent(ctx, logctx.VerbosityStandard, logctx.FatalLog,
-						"Failed to init daemon after update failure: %w (original error: %w)\n", lerr, err)
-					// Restart failed is fatal at this point, die.
-					return
-				}
-				lerr = daemonManager.Start()
+				daemonManager, lerr = daemonManager.Restart(ctx)
 				if lerr != nil {
 					logctx.LogEvent(ctx, logctx.VerbosityStandard, logctx.FatalLog,
 						"Failed to restart daemon after update failure: %w (original error: %w)\n", lerr, err)

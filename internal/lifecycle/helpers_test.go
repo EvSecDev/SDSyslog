@@ -9,11 +9,19 @@ import (
 )
 
 type daemonFuncAdapter struct {
+	restartFunc   func(globalCtx context.Context) (newDaemon DaemonLike, err error)
 	initFunc      func(key []byte) (err error)
 	startFunc     func() (err error)
 	shutdownFunc  func()
 	startFIPRFunc func() error
 	stopFIPRFunc  func()
+}
+
+func (daemonAdapter daemonFuncAdapter) Restart(globalCtx context.Context) (newDaemon DaemonLike, err error) {
+	if daemonAdapter.restartFunc != nil {
+		newDaemon, err = daemonAdapter.restartFunc(globalCtx)
+	}
+	return
 }
 
 func (daemonAdapter daemonFuncAdapter) Init(key []byte) (err error) {

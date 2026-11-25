@@ -86,10 +86,9 @@ type Daemon struct {
 	opts       JSONOptions // User options
 
 	// Runtime
-	dryRun       bool
-	startTime    time.Time
-	initSuccess  bool // Tie init to start
-	startSuccess bool // Tie start to run(signal handler)
+	dryRun      bool
+	startTime   time.Time
+	initSuccess bool // Tie init to start
 
 	// Internal-Only Outputs
 	RawWriter io.WriteCloser

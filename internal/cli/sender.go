@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"sdsyslog/internal/global"
+	"sdsyslog/internal/lifecycle"
 	"sdsyslog/internal/logctx"
 	"sdsyslog/internal/sender"
 )
@@ -77,5 +78,6 @@ func SendMode(ctx context.Context, cliOpts *CommandSet, commandname string, args
 		return
 	}
 
-	sendDaemon.Run()
+	// Block on signals only
+	lifecycle.SignalHandler(ctx, sendDaemon)
 }

@@ -7,6 +7,7 @@ import (
 	"os"
 	"runtime"
 	"sdsyslog/internal/global"
+	"sdsyslog/internal/lifecycle"
 	"sdsyslog/internal/logctx"
 	"sdsyslog/internal/receiver"
 )
@@ -97,5 +98,6 @@ func ReceiveMode(ctx context.Context, cliOpts *CommandSet, commandname string, a
 		return
 	}
 
-	recvDaemon.Run()
+	// Block on signals only
+	lifecycle.SignalHandler(ctx, recvDaemon)
 }

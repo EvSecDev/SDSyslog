@@ -11,6 +11,7 @@ import (
 	"sdsyslog/internal/fsops"
 	"sdsyslog/internal/global"
 	"sdsyslog/internal/logctx"
+	"sync"
 
 	"github.com/cilium/ebpf"
 	"golang.org/x/sys/unix"
@@ -19,9 +20,23 @@ import (
 //go:embed static-files/*
 var byteCodeFS embed.FS
 
+// eBPF program is loaded once per-process
+var loadOnce sync.Once
+
 // Takes compiled eBPF bytecode and loads it into the kernel.
-// It pins the draining_sockets map and reference to the current program in sys bpffs path.
+// Loads at most once per process.
+// The pinned program and pinned map must reference the same collection.
+// A second in-process load would leave a stale kernel map.
+// Drain-mark lookups would read a different map than MarkSocketDraining writes to.
 func LoadProgram(ctx context.Context) (err error) {
+	loadOnce.Do(func() {
+		err = loadProgram(ctx)
+	})
+	return
+}
+
+// One time execution from the above caller
+func loadProgram(ctx context.Context) (err error) {
 	if runtime.GOOS != global.GOOSLinux {
 		logctx.LogStdWarn(ctx, "eBPF is not supported on platform %s\n", runtime.GOOS)
 		return

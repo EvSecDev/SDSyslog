@@ -225,7 +225,6 @@ func (daemon *Daemon) Start() (err error) {
 	startupElapsed := parsing.TrimDurationPrecision(time.Since(daemon.startTime), 2)
 	logctx.LogStdInfo(daemon.ctx, "Startup complete in %s (%s)\n", startupElapsed, global.ProgVersion)
 	logctx.LogStdInfo(daemon.ctx, "Listening for messages on %s\n", parsedListenAddr)
-	daemon.startSuccess = true
 	return
 }
 
@@ -266,17 +265,6 @@ func (daemon *Daemon) StopFIPR() {
 	daemon.fipr = nil
 	logctx.LogEvent(daemon.ctx, logctx.VerbosityProgress, logctx.InfoLog,
 		"Successfully stopped Fragment Inter-Process Router receiver instance\n")
-}
-
-// Blocking daemon waiter
-func (daemon *Daemon) Run() {
-	if !daemon.startSuccess {
-		// No signal handler, just exit
-		return
-	}
-
-	// Block on signals only
-	lifecycle.SignalHandler(daemon.ctx, daemon)
 }
 
 // Gracefully shutdown pipeline worker threads (errors are printed to program log buffer)

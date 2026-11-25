@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"sdsyslog/internal/crypto/wrappers"
 	"sdsyslog/internal/global"
+	"sdsyslog/internal/lifecycle"
 	"sdsyslog/internal/logctx"
 	"sdsyslog/internal/network"
 	"sdsyslog/internal/parsing"
@@ -120,5 +121,28 @@ func (daemon *Daemon) Init(serverPub []byte) (err error) {
 	}
 
 	daemon.initSuccess = true
+	return
+}
+
+// Creates a new daemon, stub'd off of the existing daemon but with no relation.
+func (daemon *Daemon) Restart(globalCtx context.Context) (newDaemon lifecycle.DaemonLike, err error) {
+	lDaemon := NewDaemon(globalCtx, daemon.dryRun)
+
+	// Copy over previous configuration
+	lDaemon.configPath = daemon.configPath
+	lDaemon.cfg = daemon.cfg
+	lDaemon.opts = daemon.opts
+
+	// Start() requires a successful init.
+	// For a restart, seeding the running instance's state IS the init
+	lDaemon.startTime = time.Now()
+	lDaemon.initSuccess = true
+
+	newDaemon = lDaemon
+	err = newDaemon.Start()
+	if err != nil {
+		err = fmt.Errorf("restart: start: %w", err)
+		return
+	}
 	return
 }

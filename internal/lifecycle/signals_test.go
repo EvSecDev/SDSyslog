@@ -166,17 +166,14 @@ func TestSignalHandling(t *testing.T) {
 			}
 
 			var shutdownCalled, restartCalled bool
-			mock := daemonFuncAdapter{
+			var mock daemonFuncAdapter
+			mock = daemonFuncAdapter{
 				shutdownFunc: func() {
 					shutdownCalled = true
 				},
-				initFunc: func([]byte) error {
+				restartFunc: func(context.Context) (DaemonLike, error) {
 					restartCalled = true
-					return tt.fail.restartErr
-				},
-				startFunc: func() error {
-					restartCalled = true
-					return tt.fail.restartErr
+					return mock, tt.fail.restartErr
 				},
 				startFIPRFunc: func() error {
 					return tt.fail.startFIPRErr

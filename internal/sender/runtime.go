@@ -201,7 +201,6 @@ func (daemon *Daemon) Start() (err error) {
 		startupElapsed, global.ProgVersion)
 	logctx.LogStdInfo(daemon.ctx, "Sending messages from %s to %s\n",
 		sourceAddressParsed, destAddressParsed)
-	daemon.startSuccess = true
 	return
 }
 
@@ -212,17 +211,6 @@ func (daemon *Daemon) StartFIPR() (err error) {
 
 // No-op to satisfy DaemonLike type
 func (daemon *Daemon) StopFIPR() {
-}
-
-// Blocking daemon waiter
-func (daemon *Daemon) Run() {
-	if !daemon.startSuccess {
-		// No signal handler, just exit
-		return
-	}
-
-	// Block on signals only
-	lifecycle.SignalHandler(daemon.ctx, daemon)
 }
 
 // Gracefully shutdown pipeline worker threads

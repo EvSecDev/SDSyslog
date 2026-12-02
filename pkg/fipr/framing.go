@@ -109,7 +109,7 @@ func tryParseFrame(buf []byte) (consumed int, frame []byte, err error) {
 	}
 
 	// Read declared frame length
-	frameLen := binary.BigEndian.Uint32(buf[:4])
+	frameLen := binary.LittleEndian.Uint32(buf[:4])
 
 	// Sanity checks
 	if frameLen < uint32(minFrameLen) {

@@ -29,7 +29,7 @@ func serializeAnyValue(value any) (valType uint8, data []byte, err error) {
 		valType = ContextSliceBytes
 
 		valueSize := rv.Bytes()
-		err = binary.Write(&buf, binary.BigEndian, uint32(len(valueSize))) //nolint:gosec // G115: slice length bounded by protocol
+		err = binary.Write(&buf, binary.LittleEndian, uint32(len(valueSize))) //nolint:gosec // G115: slice length bounded by protocol
 		if err != nil {
 			return
 		}
@@ -53,7 +53,7 @@ func serializeAnyValue(value any) (valType uint8, data []byte, err error) {
 			err = fmt.Errorf("failed to assert any value as int16: value=%+v type=%T", value, value)
 			return
 		}
-		err = binary.Write(&buf, binary.BigEndian, val)
+		err = binary.Write(&buf, binary.LittleEndian, val)
 		if err != nil {
 			return
 		}
@@ -64,7 +64,7 @@ func serializeAnyValue(value any) (valType uint8, data []byte, err error) {
 			err = fmt.Errorf("failed to assert any value as int32: value=%+v type=%T", value, value)
 			return
 		}
-		err = binary.Write(&buf, binary.BigEndian, val)
+		err = binary.Write(&buf, binary.LittleEndian, val)
 		if err != nil {
 			return
 		}
@@ -72,12 +72,12 @@ func serializeAnyValue(value any) (valType uint8, data []byte, err error) {
 		valType = ContextInt64
 		switch rawValue := value.(type) {
 		case int64:
-			err = binary.Write(&buf, binary.BigEndian, rawValue)
+			err = binary.Write(&buf, binary.LittleEndian, rawValue)
 			if err != nil {
 				return
 			}
 		case int:
-			err = binary.Write(&buf, binary.BigEndian, int64(rawValue))
+			err = binary.Write(&buf, binary.LittleEndian, int64(rawValue))
 			if err != nil {
 				return
 			}
@@ -92,7 +92,7 @@ func serializeAnyValue(value any) (valType uint8, data []byte, err error) {
 			err = fmt.Errorf("failed to assert any value as uint64: value=%+v type=%T", value, value)
 			return
 		}
-		err = binary.Write(&buf, binary.BigEndian, val)
+		err = binary.Write(&buf, binary.LittleEndian, val)
 		if err != nil {
 			return
 		}
@@ -103,7 +103,7 @@ func serializeAnyValue(value any) (valType uint8, data []byte, err error) {
 			err = fmt.Errorf("failed to assert any value as float32: value=%+v type=%T", value, value)
 			return
 		}
-		err = binary.Write(&buf, binary.BigEndian, math.Float32bits(val))
+		err = binary.Write(&buf, binary.LittleEndian, math.Float32bits(val))
 		if err != nil {
 			return
 		}
@@ -114,7 +114,7 @@ func serializeAnyValue(value any) (valType uint8, data []byte, err error) {
 			err = fmt.Errorf("failed to assert any value as float64: value=%+v type=%T", value, value)
 			return
 		}
-		err = binary.Write(&buf, binary.BigEndian, math.Float64bits(val))
+		err = binary.Write(&buf, binary.LittleEndian, math.Float64bits(val))
 		if err != nil {
 			return
 		}
@@ -162,7 +162,7 @@ func deserializeAnyValue(valType uint8, data []byte) (value any, err error) {
 		}
 
 		var length uint32
-		err = binary.Read(buf, binary.BigEndian, &length)
+		err = binary.Read(buf, binary.LittleEndian, &length)
 		if err != nil {
 			return
 		}
@@ -204,7 +204,7 @@ func deserializeAnyValue(valType uint8, data []byte) (value any, err error) {
 			return
 		}
 		var num int16
-		err = binary.Read(buf, binary.BigEndian, &num)
+		err = binary.Read(buf, binary.LittleEndian, &num)
 		if err != nil {
 			return
 		}
@@ -215,7 +215,7 @@ func deserializeAnyValue(valType uint8, data []byte) (value any, err error) {
 			return
 		}
 		var num int32
-		err = binary.Read(buf, binary.BigEndian, &num)
+		err = binary.Read(buf, binary.LittleEndian, &num)
 		if err != nil {
 			return
 		}
@@ -226,7 +226,7 @@ func deserializeAnyValue(valType uint8, data []byte) (value any, err error) {
 			return
 		}
 		var num int64
-		err = binary.Read(buf, binary.BigEndian, &num)
+		err = binary.Read(buf, binary.LittleEndian, &num)
 		if err != nil {
 			return
 		}
@@ -237,7 +237,7 @@ func deserializeAnyValue(valType uint8, data []byte) (value any, err error) {
 			return
 		}
 		var num uint64
-		err = binary.Read(buf, binary.BigEndian, &num)
+		err = binary.Read(buf, binary.LittleEndian, &num)
 		if err != nil {
 			return
 		}
@@ -248,7 +248,7 @@ func deserializeAnyValue(valType uint8, data []byte) (value any, err error) {
 			return
 		}
 		var bits uint32
-		err = binary.Read(buf, binary.BigEndian, &bits)
+		err = binary.Read(buf, binary.LittleEndian, &bits)
 		if err != nil {
 			return
 		}
@@ -271,7 +271,7 @@ func deserializeAnyValue(valType uint8, data []byte) (value any, err error) {
 			return
 		}
 		var bits uint64
-		err = binary.Read(buf, binary.BigEndian, &bits)
+		err = binary.Read(buf, binary.LittleEndian, &bits)
 		if err != nil {
 			return
 		}

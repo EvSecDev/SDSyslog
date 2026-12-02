@@ -9,13 +9,13 @@ import (
 // Creates byte slice from sequence unsigned integer
 func encodeSeq(seq uint16) (sequence []byte) {
 	sequence = make([]byte, lenFieldSequence)
-	binary.BigEndian.PutUint16(sequence, seq)
+	binary.LittleEndian.PutUint16(sequence, seq)
 	return
 }
 
 // Decodes byte slice to sequence unsigned integer
 func decodeSeq(sequence []byte) (seq uint16) {
-	seq = binary.BigEndian.Uint16(sequence)
+	seq = binary.LittleEndian.Uint16(sequence)
 	return
 }
 
@@ -40,7 +40,7 @@ func (session *Session) encodeFrame(op opCode, payload []byte) (wireFrame []byte
 	wireFrame = make([]byte, lenFieldFrameLen+bodyLen)
 
 	// Field: Frame Length
-	binary.BigEndian.PutUint32(wireFrame[0:lenFieldFrameLen], uint32(bodyLen)) //nolint:gosec // G115: bounded by maxDataLength
+	binary.LittleEndian.PutUint32(wireFrame[0:lenFieldFrameLen], uint32(bodyLen)) //nolint:gosec // G115: bounded by maxDataLength
 
 	// Field: Sequence
 	seqStart := lenFieldFrameLen
@@ -86,7 +86,7 @@ func (session *Session) decodeFrame(wireFrame []byte) (frame *framebody, err err
 	}
 
 	// Field: Frame Length
-	bodyLen := int(binary.BigEndian.Uint32(wireFrame[0:lenFieldFrameLen]))
+	bodyLen := int(binary.LittleEndian.Uint32(wireFrame[0:lenFieldFrameLen]))
 	if bodyLen < minFrameLen {
 		err = ErrInvalidFrameLen
 		return

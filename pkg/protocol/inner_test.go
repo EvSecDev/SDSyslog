@@ -10,7 +10,7 @@ import (
 
 func TestConstructAndDeconstruct(t *testing.T) {
 	var buf bytes.Buffer
-	err := binary.Write(&buf, binary.BigEndian, int64(1234))
+	err := binary.Write(&buf, binary.LittleEndian, int64(1234))
 	if err != nil {
 		t.Fatalf("failed to mock integer: %v", err)
 	}
@@ -239,7 +239,7 @@ func TestInvalidData(t *testing.T) {
 
 func TestPaddingLen(t *testing.T) {
 	var buf bytes.Buffer
-	err := binary.Write(&buf, binary.BigEndian, int64(1234))
+	err := binary.Write(&buf, binary.LittleEndian, int64(1234))
 	if err != nil {
 		t.Fatalf("failed to mock integer: %v", err)
 	}

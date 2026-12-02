@@ -23,7 +23,7 @@ func TestSerializeAnyValue(t *testing.T) {
 			input:        []byte("hello"),
 			expectedType: ContextSliceBytes,
 			expectedValue: []byte{
-				0x00, 0x00, 0x00, 0x05, // length prefix
+				0x05, 0x00, 0x00, 0x00, // length prefix
 				0x68, 0x65, 0x6c, 0x6c, 0x6f, // "hello"
 			},
 		},
@@ -43,25 +43,25 @@ func TestSerializeAnyValue(t *testing.T) {
 			name:          "int16",
 			input:         int16(0x1234),
 			expectedType:  ContextInt16,
-			expectedValue: []byte{0x12, 0x34},
+			expectedValue: []byte{0x34, 0x12},
 		},
 		{
 			name:          "int32",
 			input:         int32(0x12345678),
 			expectedType:  ContextInt32,
-			expectedValue: []byte{0x12, 0x34, 0x56, 0x78},
+			expectedValue: []byte{0x78, 0x56, 0x34, 0x12},
 		},
 		{
 			name:          "int64",
 			input:         int64(0x0102030405060708),
 			expectedType:  ContextInt64,
-			expectedValue: []byte{0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08},
+			expectedValue: []byte{0x08, 0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x01},
 		},
 		{
 			name:          "int coerced to int64",
 			input:         int(12345),
 			expectedType:  ContextInt64,
-			expectedValue: []byte{0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x30, 0x39},
+			expectedValue: []byte{0x39, 0x30, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00},
 		},
 		{
 			name:         "float32",
@@ -69,7 +69,7 @@ func TestSerializeAnyValue(t *testing.T) {
 			expectedType: ContextFloat32,
 			expectedValue: func() []byte {
 				var array [4]byte
-				binary.BigEndian.PutUint32(array[:], math.Float32bits(1.5))
+				binary.LittleEndian.PutUint32(array[:], math.Float32bits(1.5))
 				return array[:]
 			}(),
 		},
@@ -79,7 +79,7 @@ func TestSerializeAnyValue(t *testing.T) {
 			expectedType: ContextFloat64,
 			expectedValue: func() []byte {
 				var array [8]byte
-				binary.BigEndian.PutUint64(array[:], math.Float64bits(1.5))
+				binary.LittleEndian.PutUint64(array[:], math.Float64bits(1.5))
 				return array[:]
 			}(),
 		},
@@ -163,7 +163,7 @@ func TestDeserializeAnyValue(t *testing.T) {
 			name:      "[]byte",
 			inputType: ContextSliceBytes,
 			inputValue: []byte{
-				0x00, 0x00, 0x00, 0x05, // length prefix
+				0x05, 0x00, 0x00, 0x00, // length prefix
 				0x68, 0x65, 0x6c, 0x6c, 0x6f, // "hello"
 			},
 			expectedOut: []byte("hello"),
@@ -177,19 +177,19 @@ func TestDeserializeAnyValue(t *testing.T) {
 		{
 			name:        "int16",
 			inputType:   ContextInt16,
-			inputValue:  []byte{0x12, 0x34},
+			inputValue:  []byte{0x34, 0x12},
 			expectedOut: int16(0x1234),
 		},
 		{
 			name:        "int32",
 			inputType:   ContextInt32,
-			inputValue:  []byte{0x12, 0x34, 0x56, 0x78},
+			inputValue:  []byte{0x78, 0x56, 0x34, 0x12},
 			expectedOut: int32(0x12345678),
 		},
 		{
 			name:        "int64",
 			inputType:   ContextInt64,
-			inputValue:  []byte{0, 0, 0, 0, 0, 0, 0, 1},
+			inputValue:  []byte{1, 0, 0, 0, 0, 0, 0, 0},
 			expectedOut: int64(1),
 		},
 		{
@@ -197,7 +197,7 @@ func TestDeserializeAnyValue(t *testing.T) {
 			inputType: ContextFloat32,
 			inputValue: func() []byte {
 				var array [4]byte
-				binary.BigEndian.PutUint32(array[:], math.Float32bits(1.5))
+				binary.LittleEndian.PutUint32(array[:], math.Float32bits(1.5))
 				return array[:]
 			}(),
 			expectedOut: float32(1.5),
@@ -207,7 +207,7 @@ func TestDeserializeAnyValue(t *testing.T) {
 			inputType: ContextFloat64,
 			inputValue: func() []byte {
 				var array [8]byte
-				binary.BigEndian.PutUint64(array[:], math.Float64bits(1.5))
+				binary.LittleEndian.PutUint64(array[:], math.Float64bits(1.5))
 				return array[:]
 			}(),
 			expectedOut: float64(1.5),
@@ -258,7 +258,7 @@ func TestDeserializeAnyValue(t *testing.T) {
 			name:      "slice length mismatch (too short)",
 			inputType: ContextSliceBytes,
 			inputValue: []byte{
-				0x00, 0x00, 0x00, 0x05, // says 5
+				0x05, 0x00, 0x00, 0x00, // says 5
 				0x01, 0x02, // only 2 bytes
 			},
 			expectedErr: "invalid slice length",
@@ -267,7 +267,7 @@ func TestDeserializeAnyValue(t *testing.T) {
 			name:      "slice length mismatch (too long)",
 			inputType: ContextSliceBytes,
 			inputValue: []byte{
-				0x00, 0x00, 0x00, 0x02, // says 2
+				0x02, 0x00, 0x00, 0x00, // says 2
 				0x01, 0x02, 0x03, // 3 bytes
 			},
 			expectedErr: "invalid slice length",
@@ -315,7 +315,7 @@ func TestDeserializeAnyValue(t *testing.T) {
 			inputType: ContextFloat64,
 			inputValue: func() []byte {
 				var array [8]byte
-				binary.BigEndian.PutUint64(array[:], math.Float64bits(math.NaN()))
+				binary.LittleEndian.PutUint64(array[:], math.Float64bits(math.NaN()))
 				return array[:]
 			}(),
 			expectedErr: "invalid float64 value",
@@ -325,7 +325,7 @@ func TestDeserializeAnyValue(t *testing.T) {
 			inputType: ContextFloat32,
 			inputValue: func() []byte {
 				var array [4]byte
-				binary.BigEndian.PutUint32(array[:], math.Float32bits(float32(math.NaN())))
+				binary.LittleEndian.PutUint32(array[:], math.Float32bits(float32(math.NaN())))
 				return array[:]
 			}(),
 			expectedErr: "invalid float32 value",
@@ -335,7 +335,7 @@ func TestDeserializeAnyValue(t *testing.T) {
 			inputType: ContextFloat64,
 			inputValue: func() []byte {
 				var array [8]byte
-				binary.BigEndian.PutUint64(array[:], math.Float64bits(math.Inf(1)))
+				binary.LittleEndian.PutUint64(array[:], math.Float64bits(math.Inf(1)))
 				return array[:]
 			}(),
 			expectedErr: "invalid float64 value",
@@ -345,7 +345,7 @@ func TestDeserializeAnyValue(t *testing.T) {
 			inputType: ContextFloat64,
 			inputValue: func() []byte {
 				var array [8]byte
-				binary.BigEndian.PutUint64(array[:], math.Float64bits(math.Inf(-1)))
+				binary.LittleEndian.PutUint64(array[:], math.Float64bits(math.Inf(-1)))
 				return array[:]
 			}(),
 			expectedErr: "invalid float64 value",
@@ -355,7 +355,7 @@ func TestDeserializeAnyValue(t *testing.T) {
 			inputType: ContextFloat64,
 			inputValue: func() []byte {
 				var array [8]byte
-				binary.BigEndian.PutUint64(array[:], 0x8000000000000000) // -0
+				binary.LittleEndian.PutUint64(array[:], 0x8000000000000000) // -0
 				return array[:]
 			}(),
 			expectedOut: float64(0),
@@ -389,7 +389,7 @@ func TestDeserializeAnyValue(t *testing.T) {
 			inputType: ContextInt64,
 			inputValue: func() []byte {
 				var array [8]byte
-				binary.BigEndian.PutUint64(array[:], math.MaxInt64)
+				binary.LittleEndian.PutUint64(array[:], math.MaxInt64)
 				return array[:]
 			}(),
 			expectedOut: int64(math.MaxInt64),

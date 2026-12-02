@@ -277,7 +277,7 @@ Context (custom fields) in total (`SECLEN`) MUST not exceed the header/metadata/
 
 At minimum the size for variable length fields, the only byte that MUST be present is the `-` ASCII character, known as the "empty character".
 
-All integer and floating-point values MUST be encoded in big-endian byte order.
+All integer and floating-point values MUST be encoded in little-endian byte order.
 Signed-ness is determined solely by the associated Type field, if applicable.
 
 UDP Payloads less than the sum of the minimum protocol field lengths MUST be considered invalid and immediately discarded.

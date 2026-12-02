@@ -16,22 +16,22 @@ func ConstructInnerPayload(fields *innerWireFormat) (payload []byte, err error) 
 	var buf bytes.Buffer
 
 	// HEADER
-	err = binary.Write(&buf, binary.BigEndian, fields.HostID)
+	err = binary.Write(&buf, binary.LittleEndian, fields.HostID)
 	if err != nil {
 		err = fmt.Errorf("%w: HostID: %w", ErrSerialization, err)
 		return
 	}
-	err = binary.Write(&buf, binary.BigEndian, fields.MsgID)
+	err = binary.Write(&buf, binary.LittleEndian, fields.MsgID)
 	if err != nil {
 		err = fmt.Errorf("%w: MsgID: %w", ErrSerialization, err)
 		return
 	}
-	err = binary.Write(&buf, binary.BigEndian, fields.MessageSeq)
+	err = binary.Write(&buf, binary.LittleEndian, fields.MessageSeq)
 	if err != nil {
 		err = fmt.Errorf("%w: MessageSeq: %w", ErrSerialization, err)
 		return
 	}
-	err = binary.Write(&buf, binary.BigEndian, fields.MessageSeqMax)
+	err = binary.Write(&buf, binary.LittleEndian, fields.MessageSeqMax)
 	if err != nil {
 		err = fmt.Errorf("%w: MessageSeqMax: %w", ErrSerialization, err)
 		return
@@ -39,7 +39,7 @@ func ConstructInnerPayload(fields *innerWireFormat) (payload []byte, err error) 
 
 	// METADATA
 	// Timestamp
-	err = binary.Write(&buf, binary.BigEndian, fields.Timestamp)
+	err = binary.Write(&buf, binary.LittleEndian, fields.Timestamp)
 	if err != nil {
 		err = fmt.Errorf("%w: Timestamp: %w", ErrSerialization, err)
 		return
@@ -163,7 +163,7 @@ func ConstructInnerPayload(fields *innerWireFormat) (payload []byte, err error) 
 
 // Write two bytes to provided buffer (big endian)
 func writeUint16(buf *bytes.Buffer, b uint16) (err error) {
-	err = binary.Write(buf, binary.BigEndian, b)
+	err = binary.Write(buf, binary.LittleEndian, b)
 	if err != nil {
 		err = fmt.Errorf("failed to write uint16: %w", err)
 		return
@@ -203,36 +203,36 @@ func DeconstructInnerPayload(payload []byte) (fields *innerWireFormat, err error
 	buf := bytes.NewReader(payload)
 
 	// HEADER
-	err = binary.Read(buf, binary.BigEndian, &fields.HostID)
+	err = binary.Read(buf, binary.LittleEndian, &fields.HostID)
 	if err != nil {
 		err = fmt.Errorf("%w: HostID: %w", ErrSerialization, err)
 		return
 	}
-	err = binary.Read(buf, binary.BigEndian, &fields.MsgID)
+	err = binary.Read(buf, binary.LittleEndian, &fields.MsgID)
 	if err != nil {
 		err = fmt.Errorf("%w: MsgID: %w", ErrSerialization, err)
 		return
 	}
-	err = binary.Read(buf, binary.BigEndian, &fields.MessageSeq)
+	err = binary.Read(buf, binary.LittleEndian, &fields.MessageSeq)
 	if err != nil {
 		err = fmt.Errorf("%w: MessageSeq: %w", ErrSerialization, err)
 		return
 	}
-	err = binary.Read(buf, binary.BigEndian, &fields.MessageSeqMax)
+	err = binary.Read(buf, binary.LittleEndian, &fields.MessageSeqMax)
 	if err != nil {
 		err = fmt.Errorf("%w: MessageSeqMax: %w", ErrSerialization, err)
 		return
 	}
 
 	// METADATA
-	err = binary.Read(buf, binary.BigEndian, &fields.Timestamp)
+	err = binary.Read(buf, binary.LittleEndian, &fields.Timestamp)
 	if err != nil {
 		err = fmt.Errorf("%w: Timestamp: %w", ErrSerialization, err)
 		return
 	}
 	// Hostname
 	var hostnameLen uint8
-	err = binary.Read(buf, binary.BigEndian, &hostnameLen)
+	err = binary.Read(buf, binary.LittleEndian, &hostnameLen)
 	if err != nil {
 		err = fmt.Errorf("%w: Hostname length: %w", ErrSerialization, err)
 		return
@@ -258,7 +258,7 @@ func DeconstructInnerPayload(payload []byte) (fields *innerWireFormat, err error
 	}
 	// Signature
 	var sigID uint8
-	err = binary.Read(buf, binary.BigEndian, &sigID)
+	err = binary.Read(buf, binary.LittleEndian, &sigID)
 	if err != nil {
 		err = fmt.Errorf("%w: signature ID: %w", ErrSerialization, err)
 		return
@@ -269,7 +269,7 @@ func DeconstructInnerPayload(payload []byte) (fields *innerWireFormat, err error
 		return
 	}
 	var sigLen uint8
-	err = binary.Read(buf, binary.BigEndian, &sigLen)
+	err = binary.Read(buf, binary.LittleEndian, &sigLen)
 	if err != nil {
 		err = fmt.Errorf("%w: signature length: %w", ErrSerialization, err)
 		return
@@ -308,7 +308,7 @@ func DeconstructInnerPayload(payload []byte) (fields *innerWireFormat, err error
 
 	// Data
 	var dataLen uint16
-	err = binary.Read(buf, binary.BigEndian, &dataLen)
+	err = binary.Read(buf, binary.LittleEndian, &dataLen)
 	if err != nil {
 		err = fmt.Errorf("%w: data field length: %w", ErrSerialization, err)
 		return
@@ -343,7 +343,7 @@ func DeconstructInnerPayload(payload []byte) (fields *innerWireFormat, err error
 
 func deconstructContextSection(buf *bytes.Reader, fields *innerWireFormat) (err error) {
 	var ctxSecLen uint16
-	err = binary.Read(buf, binary.BigEndian, &ctxSecLen)
+	err = binary.Read(buf, binary.LittleEndian, &ctxSecLen)
 	if err != nil {
 		err = fmt.Errorf("%w: Context section length: %w", ErrSerialization, err)
 		return

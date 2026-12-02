@@ -40,7 +40,7 @@ func TestReadFrame(t *testing.T) {
 			name: "invalid frame length field",
 			frameChunks: func() (frames [][][]byte) {
 				buf := make([]byte, lenFieldFrameLen)
-				binary.BigEndian.PutUint32(buf, uint32(minFrameLen-1))
+				binary.LittleEndian.PutUint32(buf, uint32(minFrameLen-1))
 				frames = append(frames, [][]byte{buf})
 				return
 			}(),
@@ -198,9 +198,9 @@ func buildTestFrame(op opCode, seq uint16, payload []byte, chunks int, firstChun
 	frame := make([]byte, lenFieldFrameLen+int(frameLen))
 
 	// Length
-	binary.BigEndian.PutUint32(frame[:lenFieldFrameLen], frameLen)
+	binary.LittleEndian.PutUint32(frame[:lenFieldFrameLen], frameLen)
 	// Sequence
-	binary.BigEndian.PutUint16(frame[lenFieldFrameLen:lenFieldFrameLen+lenFieldSequence], seq)
+	binary.LittleEndian.PutUint16(frame[lenFieldFrameLen:lenFieldFrameLen+lenFieldSequence], seq)
 	// Opcode
 	frame[lenFieldFrameLen+lenFieldSequence] = byte(op)
 	// Payload

@@ -125,9 +125,9 @@ func TestEncodeDecode(t *testing.T) {
 			payload: nil,
 			corruptFunc: func(payload []byte) (corruptedPayload []byte) {
 				corruptedPayload = payload
-				lenField := int(binary.BigEndian.Uint32(payload[:lenFieldFrameLen]))
+				lenField := int(binary.LittleEndian.Uint32(payload[:lenFieldFrameLen]))
 				newLen := lenField - lenField/2
-				binary.BigEndian.PutUint32(corruptedPayload[0:lenFieldFrameLen], uint32(newLen))
+				binary.LittleEndian.PutUint32(corruptedPayload[0:lenFieldFrameLen], uint32(newLen))
 				return
 			},
 			expectDecodeErr: ErrInvalidFrameLen,

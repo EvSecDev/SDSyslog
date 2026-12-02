@@ -339,10 +339,10 @@ func SerializeSignature(hostname []byte, hostID uint32, timestamp uint64) (signa
 
 	tsStartIndex := len(IdentitySignatureContext)
 	tsEndIndex := tsStartIndex + lenTimestamp
-	binary.BigEndian.PutUint64(signable[tsStartIndex:tsEndIndex], timestamp)
+	binary.LittleEndian.PutUint64(signable[tsStartIndex:tsEndIndex], timestamp)
 
 	idEndIndex := tsEndIndex + lenHostID
-	binary.BigEndian.PutUint32(signable[tsEndIndex:idEndIndex], hostID)
+	binary.LittleEndian.PutUint32(signable[tsEndIndex:idEndIndex], hostID)
 
 	copy(signable[idEndIndex:], hostname)
 	return

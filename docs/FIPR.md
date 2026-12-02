@@ -8,7 +8,7 @@ This protocol assumes a reliable, ordered, byte-stream transport.
 
 Use over unordered or lossy transports is not supported.
 
-All bytes and integer values MUST be encoded in big-endian byte order.
+All bytes and integer values MUST be encoded in little-endian byte order.
 
 ## Definitions
 

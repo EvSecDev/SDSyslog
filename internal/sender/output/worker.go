@@ -3,6 +3,7 @@ package output
 import (
 	"runtime/debug"
 	"sdsyslog/internal/atomics"
+	"sdsyslog/internal/heartbeats"
 	"sdsyslog/internal/logctx"
 )
 
@@ -57,6 +58,7 @@ func (instance *Instance) run() {
 				instance.Metrics.Dropped.Add(1)
 				return
 			}
+			heartbeats.IncrementSent()
 
 			pktLengthB := uint64(len(frag))
 			instance.Metrics.SumPacketBytes.Add(pktLengthB)

@@ -10,6 +10,7 @@ import (
 	"sdsyslog/internal/atomics"
 	"sdsyslog/internal/ebpf"
 	"sdsyslog/internal/global"
+	"sdsyslog/internal/heartbeats"
 	"sdsyslog/internal/iomodules/internallogger"
 	"sdsyslog/internal/lifecycle"
 	"sdsyslog/internal/logctx"
@@ -94,6 +95,18 @@ func (daemon *Daemon) Start() (err error) {
 		err = fmt.Errorf("failed creating defrag manager: %w", err)
 		daemon.Shutdown()
 		return
+	}
+
+	if daemon.opts.Heartbeats.Enabled {
+		heartbeats.NewReceiver(
+			daemon.ctx,
+			daemon.opts.Heartbeats.StateDirectory,
+			heartbeats.AlertConfig{
+				PacketLossPercent: float64(daemon.opts.Heartbeats.AlertThresholds.PacketLossPercent),
+				MissingIntervals:  daemon.opts.Heartbeats.AlertThresholds.MissingIntervals,
+			},
+			&dfrgMgrConf.PacketDeadline,
+		)
 	}
 
 	// Stage 3 - Shard+Assembler Instances
@@ -357,6 +370,14 @@ func (daemon *Daemon) Shutdown() {
 		daemon.Mgrs.Output.RemoveWorkers()
 		logctx.LogEvent(daemon.ctx, logctx.VerbosityProgress, logctx.InfoLog,
 			"Successfully stopped output instance\n")
+	}
+
+	if daemon.opts.Heartbeats.Enabled {
+		err := heartbeats.ManualStateFlush()
+		if err != nil {
+			logctx.LogStdWarn(daemon.ctx, "Heartbeat state flush: %w\n", err)
+		}
+		heartbeats.Reset()
 	}
 
 	// Stop any other workers after instances are drained and stopped

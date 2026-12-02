@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"sdsyslog/internal/crypto/wrappers"
@@ -55,6 +56,25 @@ func (daemon *Daemon) Init(serverPriv []byte) (err error) {
 	if daemon.opts.PinnedSigningKeysPath == "" && daemon.opts.Crypto.SignatureSuite != registry.NoSigName {
 		err = fmt.Errorf("signing enabled but no pinned signing keys path was provided")
 		return
+	}
+
+	// Double check state directory access/existence
+	if daemon.opts.Heartbeats.Enabled {
+		_, err = os.Stat(daemon.opts.Heartbeats.StateDirectory)
+		switch {
+		case errors.Is(err, os.ErrPermission):
+			err = fmt.Errorf("failed to access heartbeats directory: %w", err)
+			return
+		case errors.Is(err, os.ErrNotExist):
+			err = os.MkdirAll(daemon.opts.Heartbeats.StateDirectory, 0o700)
+			if err != nil {
+				err = fmt.Errorf("failed to create missing heartbeats state directory: %w", err)
+				return
+			}
+		case err != nil:
+			err = fmt.Errorf("failed checking heartbeat directory: %w", err)
+			return
+		}
 	}
 
 	// Load pinned keys

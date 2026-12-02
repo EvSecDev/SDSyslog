@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
 	"runtime"
 	"sdsyslog/internal/crypto/wrappers"
 	"sdsyslog/internal/global"
@@ -69,6 +70,21 @@ func (opts *JSONOptions) setDefaults() {
 		sigInfo, valid := registry.GetSignatureInfo(1)
 		if valid {
 			opts.Crypto.SignatureSuite = sigInfo.Name
+		}
+	}
+
+	// Heartbeats
+	if opts.Heartbeats.Enabled {
+		if opts.Heartbeats.StateDirectory == "" {
+			opts.Heartbeats.StateDirectory = filepath.Join(global.DefaultStateDir, "heartbeats")
+		}
+		if opts.Heartbeats.AlertThresholds.PacketLossPercent > 100 {
+			opts.Heartbeats.AlertThresholds.PacketLossPercent = 100
+		} else if opts.Heartbeats.AlertThresholds.PacketLossPercent < 0 {
+			opts.Heartbeats.AlertThresholds.PacketLossPercent = 0
+		}
+		if opts.Heartbeats.AlertThresholds.MissingIntervals < 0 {
+			opts.Heartbeats.AlertThresholds.MissingIntervals = 0
 		}
 	}
 

@@ -78,7 +78,7 @@ func TestMultipleSenders(t *testing.T) {
 	newRecvJSONCfg.AutoScaling.MaxOutQueueSize = 64 * global.DefaultMaxQueueSize
 	newRecvJSONCfg.AutoScaling.MinProcQueueSize = 16 * global.DefaultMinQueueSize
 	newRecvJSONCfg.AutoScaling.MaxProcQueueSize = 64 * global.DefaultMaxQueueSize
-	daemon, err := setupRecvDaemon(globalCtx, newRecvJSONCfg, testDir, priv, recvOutput)
+	daemon, err := setupRecvDaemon(globalCtx, newRecvJSONCfg, testDir, priv, nil, recvOutput)
 	if err != nil {
 		t.Fatalf("%v", err)
 	}
@@ -162,7 +162,7 @@ func TestMultipleSenders(t *testing.T) {
 				newSendJSONCfg.Metrics.Interval = parsing.Duration(100 * time.Millisecond)
 				newSendJSONCfg.Metrics.MaxAge = parsing.Duration(5 * time.Minute)
 				newSendJSONCfg.Throttling.Enabled = true
-				senderDaemon, err := setupSendDaemon(sendCtx, newSendJSONCfg, testDir, pub, sendInput)
+				senderDaemon, err := setupSendDaemon(sendCtx, newSendJSONCfg, testDir, pub, nil, sendInput)
 				if err != nil {
 					t.Fatalf("%v", err)
 				}

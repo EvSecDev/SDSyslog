@@ -54,6 +54,7 @@ const (
 	NSoStdIn          string = "Stdin"
 	NSoJrnl           string = "Journal"
 	NSoRaw            string = "Raw"
+	NSHB              string = "Heartbeat"
 
 	// Deduplication
 	dedupWindow      = 5 * time.Second

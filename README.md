@@ -14,6 +14,7 @@ Warning: This program is still in development and *may* contain bugs.
 - Unidirectional network support
 - Multi-packet payloads (for messages exceeding MTU of a single packet)
 - Encrypted payloads
+- Robust loss detection (packet loss/sender failure) via heartbeats
 - Message input filtering via config driven filters
 - Supported inputs:
   - Multiple files
@@ -146,6 +147,116 @@ No prefix will be present when the signature is present, trusted, and verified.
 Any attempt by a sender to impersonate a hostname that is already trusted by the receiver will be dropped.
 
 The timestamp of the log message is also included in the signing process.
+
+## Heartbeats
+
+Because the receiving daemon can never query the sending side of a unidirectional link, the sender daemon can periodically emit signed heartbeat packets.
+
+Implementation details are in `docs/Architecture.md`.
+
+The receiving daemon uses these to monitor the health of each sender and raises two kinds of alerts as internal log messages:
+
+- **Dead sender** - a sender that stops delivering heartbeats is reported with its   hostname and the amount of time since its last heartbeat.
+- **Packet loss** - each heartbeat reports how many packets the sender has written to   the network since the previous heartbeat. The receiver compares this against the
+  number of packets it actually accepted and reports intervals where the loss
+  percentage exceeds a configured threshold.
+
+### Requirements
+
+- The sender **must** have a per-host signing key configured (see [Host Identity Enforcement](#host-identity-enforcement)) and its hostname must be trusted by the receiver.
+
+The sender refuses to start with heartbeats enabled but no signing key, and the receiver only tracks senders whose heartbeats carry a valid, trusted signature.
+
+### Sender configuration
+
+```json
+{
+  "heartbeats": {
+    "enabled": true,
+    "interval": "1m"
+  }
+}
+```
+
+| Key      | Default | Notes                                                       |
+|----------|---------|-------------------------------------------------------------|
+| enabled  | false   | Enable heartbeat emission.                                  |
+| interval | 1m      | How often a heartbeat is sent. Range: 1 second to 12 hours. |
+
+### Receiver configuration
+
+```json
+{
+  "heartbeats": {
+    "enabled": false,
+    "stateDirectory": "/var/cache/sdsyslog/heartbeats",
+    "alertThresholds": {
+      "missingIntervals": 2,
+      "packetLossPercent": 5
+    }
+  }
+}
+```
+
+| Key                               | Default                        | Notes                                                                                                                                              |
+|-----------------------------------|--------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------|
+| enabled                           | false                          | Enable tracking and alerting                                                                                                                       |
+| stateDirectory                    | /var/cache/sdsyslog/heartbeats | Where known senders and their stats are persisted.                                                                                                 |
+| alertThresholds.missingIntervals  | 1                              | Dead sender alert after this many consecutive missed heartbeats. 0 disables the alert. Use 2 or greater to tolerate the occasional lost heartbeat. |
+| alertThresholds.packetLossPercent | 1                              | Report an interval when measured loss is at or above this percent. 0 disables the alert. 1 is the lowest effective threshold.                      |
+
+### Dead sender alerts
+
+A sender is reported dead once it goes silent for interval*missingIntervals
+plus a small assembly grace period.
+
+While the sender remains silent, the alert repeats at increasing intervals, never more often than once every 24 hours.
+
+Alerting stops automatically as soon as the next heartbeat from that sender arrives.
+
+To permanently stop tracking a sender that is being decommissioned, see [Removing a sender](#removing-a-sender).
+
+### Packet loss alerts
+
+Loss is measured per sender over a rolling span of recent intervals and evaluated on
+every heartbeat.
+
+When an interval's loss meets or exceeds packetLossPercent, the alert reports the hostname, the expected packet count, the observed count, and the resulting loss percentage.
+
+One alert is produced per offending interval.
+
+Note that loss is measured as sent versus accepted: packets the receiver drops before assembly (replay protection, signature verification, oversize) count as loss.
+
+A misconfigured replay window on the receiver will therefore read as high loss.
+
+### State persistence
+
+The receiver persists each known sender (hostname, interval, last heartbeat time, and in-flight packet count) to the state file in stateDirectory, periodically and at shutdown.
+
+On restart, monitoring resumes without a gap: dead sender detection picks up from the recorded last heartbeat time, and loss measurement continues across the restart.
+
+So a sender that was already silent before the restart is still reported.
+
+A sender is added to this file by its first valid heartbeat and is never removed automatically; removing an entry is an operator action.
+
+### Removing a sender
+
+To stop the receiver from tracking a sender that is being decommissioned, tombstone it:
+
+```sh
+sdsyslog configure --config /path/to/receiver.json --remove-heartbeat-host <hostname>
+```
+
+This records the hostname in a tombstone file in the stateDirectory.
+
+The change takes effect on the next receiver restart or reload (SIGHUP), when the sender is removed from the state file and all dead-sender and packet-loss tracking for it stops.
+Its data messages continue to flow through the pipeline.
+
+Tombstoning is one-shot: the entry is consumed once drained.
+
+If the sender later emits another valid heartbeat it is re-registered and tracked again.
+
+Add `--dry-run` to preview the change without writing.
 
 ## Input Filtering
 

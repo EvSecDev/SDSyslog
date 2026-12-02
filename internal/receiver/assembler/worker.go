@@ -3,6 +3,7 @@ package assembler
 import (
 	"context"
 	"runtime/debug"
+	"sdsyslog/internal/heartbeats"
 	"sdsyslog/internal/logctx"
 	"sdsyslog/internal/parsing"
 	"sdsyslog/internal/receiver/shard"
@@ -63,10 +64,17 @@ func (instance *Instance) run() {
 			}
 			bucket.Mutex.RUnlock()
 
-			finalMsg, err := protocol.Defragment(fragSlice)
-			if err != nil {
-				logctx.LogStdErr(ctx, "Failed assembly: %w\n", err)
-				return
+			// Record heartbeat stats - if message is a heartbeat itself, skipMessage is true (message should be effectively dropped)
+			skipMessage := heartbeats.RecordReceivedHostState(&fragSlice)
+
+			var finalMsg *protocol.Payload
+			if !skipMessage {
+				var err error
+				finalMsg, err = protocol.Defragment(fragSlice)
+				if err != nil {
+					logctx.LogStdErr(ctx, "Failed assembly: %w\n", err)
+					return
+				}
 			}
 
 			// Record time metrics post-validation
@@ -82,14 +90,16 @@ func (instance *Instance) run() {
 				}
 			}
 
-			// Push combined message to Stage 4 queue
-			err = instance.outbox.PushWithRetry(finalMsg, parsing.ToUint64(finalMsg.Size()), 10)
-			if err != nil {
-				logctx.LogStdErr(ctx,
-					"Failed to push message to output queue: host id %d, message id %d, hostname %s: %w\n",
-					finalMsg.HostID, finalMsg.MsgID, finalMsg.Hostname, err)
-				instance.Metrics.Dropped.Add(1)
-				return
+			if !skipMessage {
+				// Push combined message to Stage 4 queue
+				err := instance.outbox.PushWithRetry(finalMsg, parsing.ToUint64(finalMsg.Size()), 10)
+				if err != nil {
+					logctx.LogStdErr(ctx,
+						"Failed to push message to output queue: host id %d, message id %d, hostname %s: %w\n",
+						finalMsg.HostID, finalMsg.MsgID, finalMsg.Hostname, err)
+					instance.Metrics.Dropped.Add(1)
+					return
+				}
 			}
 
 			instance.Metrics.ProcessedBuckets.Add(1) // increment success after push

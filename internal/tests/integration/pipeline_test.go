@@ -50,6 +50,16 @@ func TestSendReceivePipeline(t *testing.T) {
 		t.Fatalf("failed to generate keys: %v", err)
 	}
 
+	var sigSuite uint8 = 1
+	sigInfo, validID := registry.GetSignatureInfo(sigSuite)
+	if !validID {
+		t.Fatalf("invalid sig suite ID %d", sigSuite)
+	}
+	sigPriv, sigPub, err := sigInfo.NewKey()
+	if err != nil {
+		t.Fatalf("failed to generate signing keys: %v", err)
+	}
+
 	// Setup logging
 	logVerbosity := 1 // Set to standard for tests
 	globalCtx, globalCancel := context.WithCancel(context.Background())
@@ -69,12 +79,16 @@ func TestSendReceivePipeline(t *testing.T) {
 	newRecvJSONCfg.Metrics.Interval = parsing.Duration(100 * time.Millisecond) // Setting super fast just for test data collection
 	newRecvJSONCfg.Metrics.MaxAge = parsing.Duration(5 * time.Minute)
 	newRecvJSONCfg.Metrics.EnableQueryServer = false
+	newRecvJSONCfg.Heartbeats.Enabled = true
+	newRecvJSONCfg.Heartbeats.StateDirectory = testDir
+	newRecvJSONCfg.Heartbeats.AlertThresholds.MissingIntervals = 1
+	newRecvJSONCfg.Heartbeats.AlertThresholds.PacketLossPercent = 1
 	newRecvJSONCfg.AutoScaling.Enabled = true
 	newRecvJSONCfg.AutoScaling.MinListeners = 4
 	newRecvJSONCfg.AutoScaling.MaxListeners = 4 // Disable scaling - tests cannot properly drain kernel UDP socket buffer
 	newRecvJSONCfg.AutoScaling.MinProcessors = 1
 	newRecvJSONCfg.AutoScaling.MinDefrags = 1
-	daemon, err := setupRecvDaemon(globalCtx, newRecvJSONCfg, testDir, priv, recvOutput)
+	daemon, err := setupRecvDaemon(globalCtx, newRecvJSONCfg, testDir, priv, sigPub, recvOutput)
 	if err != nil {
 		t.Fatalf("%v", err)
 	}
@@ -101,10 +115,12 @@ func TestSendReceivePipeline(t *testing.T) {
 	newSendJSONCfg.Metrics.Interval = parsing.Duration(100 * time.Millisecond)
 	newSendJSONCfg.Metrics.MaxAge = parsing.Duration(5 * time.Minute)
 	newSendJSONCfg.Metrics.EnableQueryServer = false
+	newSendJSONCfg.Heartbeats.Enabled = true
+	newSendJSONCfg.Heartbeats.Interval = parsing.Duration(10 * time.Second)
 	newSendJSONCfg.AutoScaling.MinOutputs = 2
 	newSendJSONCfg.AutoScaling.MinAssemblers = 2
 	newSendJSONCfg.Throttling.Enabled = true
-	senderDaemon, err := setupSendDaemon(globalCtx, newSendJSONCfg, testDir, pub, sendInput)
+	senderDaemon, err := setupSendDaemon(globalCtx, newSendJSONCfg, testDir, pub, sigPriv, sendInput)
 	if err != nil {
 		t.Fatalf("%v", err)
 	}

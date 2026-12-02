@@ -24,8 +24,37 @@ import (
 )
 
 // Takes receiver json config and sets up the daemon (including init) - only have to call daemon start afterwards
-func setupRecvDaemon(ctx context.Context, newJSONCfg receiver.JSONOptions, testTempDir string, privKeyRaw []byte, testRawWriter io.WriteCloser) (daemon *receiver.Daemon, err error) {
+func setupRecvDaemon(ctx context.Context,
+	newJSONCfg receiver.JSONOptions,
+	testTempDir string,
+	privKeyRaw []byte,
+	sigPubKey []byte,
+	testRawWriter io.WriteCloser,
+) (daemon *receiver.Daemon, err error) {
 	recvJSONConfFile := filepath.Join(testTempDir, fmt.Sprintf("sdsyslog%x.json", privKeyRaw[:4]))
+
+	if len(sigPubKey) > 0 {
+		newPinnedKeys := make(map[string][]byte)
+		var host string
+		host, err = os.Hostname()
+		if err != nil {
+			return
+		}
+		newPinnedKeys[host] = sigPubKey
+		var signatures []byte
+		signatures, err = json.Marshal(newPinnedKeys)
+		if err != nil {
+			err = fmt.Errorf("failed to marshal sig keys: %w", err)
+			return
+		}
+		newJSONCfg.PinnedSigningKeysPath = filepath.Join(testTempDir, fmt.Sprintf("sigs%x.pub", sigPubKey[:4]))
+		err = os.WriteFile(newJSONCfg.PinnedSigningKeysPath, signatures, 0o600)
+		if err != nil {
+			err = fmt.Errorf("failed to write signing keys file: %w", err)
+			return
+		}
+	}
+
 	newJSONCfg.PrivateKeyFile = filepath.Join(testTempDir, fmt.Sprintf("priv%x.key", privKeyRaw[:4]))
 
 	err = os.WriteFile(newJSONCfg.PrivateKeyFile, []byte(base64.StdEncoding.EncodeToString(privKeyRaw)), 0o600)
@@ -71,8 +100,24 @@ func setupRecvDaemon(ctx context.Context, newJSONCfg receiver.JSONOptions, testT
 }
 
 // Takes sender json config and sets up the daemon (including init) - only have to call daemon start afterwards
-func setupSendDaemon(ctx context.Context, newJSONCfg sender.JSONOptions, testTempDir string, pubKeyRaw []byte, testRawInput io.ReadCloser) (daemon *sender.Daemon, err error) {
+func setupSendDaemon(ctx context.Context,
+	newJSONCfg sender.JSONOptions,
+	testTempDir string,
+	pubKeyRaw []byte,
+	sigKeyRaw []byte,
+	testRawInput io.ReadCloser,
+) (daemon *sender.Daemon, err error) {
 	sendJSONConfFile := filepath.Join(testTempDir, fmt.Sprintf("sdsyslog-sender%x.json", pubKeyRaw[:4]))
+
+	if len(sigKeyRaw) > 0 {
+		newJSONCfg.SigningKeyFile = filepath.Join(testTempDir, fmt.Sprintf("sig-priv%x.key", sigKeyRaw[:4]))
+		err = os.WriteFile(newJSONCfg.SigningKeyFile, []byte(base64.StdEncoding.EncodeToString(sigKeyRaw)), 0o600)
+		if err != nil {
+			err = fmt.Errorf("failed to write signing key file: %w", err)
+			return
+		}
+	}
+
 	newJSONCfg.PublicKey = base64.StdEncoding.EncodeToString(pubKeyRaw)
 
 	rawJSONCfg, err := json.MarshalIndent(newJSONCfg, "", "  ")

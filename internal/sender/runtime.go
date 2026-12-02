@@ -9,6 +9,7 @@ import (
 	"os"
 	"sdsyslog/internal/atomics"
 	"sdsyslog/internal/global"
+	"sdsyslog/internal/heartbeats"
 	"sdsyslog/internal/iomodules/internallogger"
 	"sdsyslog/internal/lifecycle"
 	"sdsyslog/internal/logctx"
@@ -82,6 +83,10 @@ func (daemon *Daemon) Start() (err error) {
 	}
 	logctx.LogEvent(daemon.ctx, logctx.VerbosityProgress, logctx.InfoLog,
 		"%d assembler instance(s) started successfully\n", daemon.opts.AutoScaling.MinAssemblers)
+
+	if daemon.opts.Heartbeats.Enabled {
+		heartbeats.NewSender(daemon.ctx, time.Duration(daemon.opts.Heartbeats.Interval), daemon.Mgrs.Assem.InQueue)
+	}
 
 	// Swap internal logger to assembler if requested
 	if daemon.opts.Inputs.SendInternalLogs {
@@ -315,6 +320,10 @@ func (daemon *Daemon) Shutdown() {
 			logctx.LogEvent(daemon.ctx, logctx.VerbosityProgress, logctx.InfoLog,
 				"Successfully stopped output instance %d\n", removedID)
 		}
+	}
+
+	if daemon.opts.Heartbeats.Enabled {
+		heartbeats.Reset()
 	}
 
 	// Stop the run loop after instances are drained and stopped

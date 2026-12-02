@@ -386,6 +386,11 @@ func CreateRecvTemplateConfig(filepath string) (err error) {
 	newCfg.ReplayProtection.PastValidityWindow = parsing.Duration(receiver.DefaultPastValidityWindow)
 	newCfg.ReplayProtection.FutureValidityWindow = parsing.Duration(receiver.DefaultFutureValidityWindow)
 
+	newCfg.Heartbeats.Enabled = true
+	newCfg.Heartbeats.StateDirectory = global.DefaultStateDir
+	newCfg.Heartbeats.AlertThresholds.MissingIntervals = 1
+	newCfg.Heartbeats.AlertThresholds.PacketLossPercent = 1
+
 	newCfg.State.IPCSocketDirectory = receiver.DefaultSocketDir
 
 	newCfg.Metrics.MaxAge = parsing.Duration(72 * time.Hour)

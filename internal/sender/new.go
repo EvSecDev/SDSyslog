@@ -77,6 +77,11 @@ func (daemon *Daemon) Init(serverPub []byte) (err error) {
 		return
 	}
 
+	if daemon.opts.Heartbeats.Enabled && daemon.opts.SigningKeyFile == "" {
+		err = fmt.Errorf("heartbeats require host signing key")
+		return
+	}
+
 	if len(daemon.cfg.signingPrivateKey) > 0 {
 		signatureSuiteID, validName := registry.SignatureNameToID(daemon.opts.Crypto.SignatureSuite)
 		if !validName {

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"sdsyslog/internal/global"
+	"sdsyslog/internal/heartbeats"
 	"sdsyslog/internal/setup"
 )
 
@@ -18,6 +19,7 @@ func SetupMode(cliOpts *CommandSet, commandname string, args []string) {
 	var installReceiver bool
 	var uninstallSender bool
 	var uninstallReceiver bool
+	var removeHeartbeatHost string
 	var confPath string
 	var dryRun bool
 	var verbose bool
@@ -31,8 +33,9 @@ func SetupMode(cliOpts *CommandSet, commandname string, args []string) {
 	commandFlags.StringVar(&confPath, "config", "", "Path to config file")
 	commandFlags.BoolVar(&newKeyPair, "create-keys", false, "Create new persistent key pair (prints to stdout)")
 	commandFlags.BoolVar(&newSigningKeys, "create-signing-keys", false, "Create new persistent signing key pair (prints to stdout)")
-	commandFlags.BoolVar(&newSendConf, "send-config-template", false, "Create new template config for the sender daemon (using config-path arg)")
-	commandFlags.BoolVar(&newRecvConf, "recv-config-template", false, "Create new template config for the receiver daemon (using config-path arg)")
+	commandFlags.BoolVar(&newSendConf, "send-config-template", false, "Create new template config for the sender daemon (using config path arg)")
+	commandFlags.BoolVar(&newRecvConf, "recv-config-template", false, "Create new template config for the receiver daemon (using config path arg)")
+	commandFlags.StringVar(&removeHeartbeatHost, "remove-heartbeat-host", "", "Remove heartbeat status from given hostname (requires config arg)")
 	commandFlags.BoolVar(&dryRun, "T", false, "No not mutate anything, but print what would have been done")
 	commandFlags.BoolVar(&dryRun, "dry-run", false, "No not mutate anything, but print what would have been done")
 	commandFlags.BoolVar(&verbose, "v", false, "Print detailed progress messages")
@@ -61,6 +64,8 @@ func SetupMode(cliOpts *CommandSet, commandname string, args []string) {
 		err = setup.CreateSendTemplateConfig(confPath)
 	case newRecvConf:
 		err = setup.CreateRecvTemplateConfig(confPath)
+	case removeHeartbeatHost != "":
+		err = heartbeats.RemoveHost(removeHeartbeatHost, confPath, dryRun)
 	case installSender:
 		var inst *setup.Installer
 		inst, err = setup.NewInstaller(global.SendMode, defaultSuiteID, dryRun, verbose)

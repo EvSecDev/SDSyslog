@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"sdsyslog/internal/fsops"
 	"sdsyslog/internal/global"
+	"sdsyslog/internal/heartbeats"
 	"sdsyslog/internal/logctx"
 	"slices"
 	"strconv"
@@ -73,6 +74,14 @@ func preUpdate(ctx context.Context) (childProc *exec.Cmd, err error) {
 	cmd.Env = append(os.Environ(),
 		fmt.Sprintf("%s=%d", EnvNameReadinessFD, readyFDNum),
 	)
+
+	// Flush heartbeat state before spawning the child.
+	// It (and the re-exec'd process) rehydrates from a just-written snapshot.
+	// Otherwise would pull a snapshot from up to 10 minutes ago, triggering dead host alerts.
+	err = heartbeats.ManualStateFlush()
+	if err != nil {
+		logctx.LogStdWarn(ctx, "Heartbeat state pre-update flush: %w\n", err)
+	}
 
 	err = cmdStart(cmd)
 	if err != nil {

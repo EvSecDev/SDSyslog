@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"sdsyslog/internal/crypto/wrappers"
 	"sdsyslog/internal/global"
+	"sdsyslog/internal/heartbeats"
 	"sdsyslog/internal/metrics/server"
 	"sdsyslog/internal/parsing"
 	"sdsyslog/pkg/crypto/registry"
@@ -228,6 +229,21 @@ func (opts *JSONOptions) setDefaults() {
 		sigInfo, valid := registry.GetSignatureInfo(1)
 		if valid {
 			opts.Crypto.SignatureSuite = sigInfo.Name
+		}
+	}
+
+	if opts.Heartbeats.Enabled {
+		if opts.Heartbeats.Interval == 0 {
+			// Default is 1 minute
+			opts.Heartbeats.Interval = parsing.Duration(1 * time.Minute)
+		}
+		if opts.Heartbeats.Interval < parsing.Duration(1*time.Second) {
+			// Floor is 1 second
+			opts.Heartbeats.Interval = parsing.Duration(1 * time.Second)
+		}
+		if opts.Heartbeats.Interval > parsing.Duration(heartbeats.MaxInterval) {
+			// Clamp to maximum automatically
+			opts.Heartbeats.Interval = parsing.Duration(heartbeats.MaxInterval)
 		}
 	}
 

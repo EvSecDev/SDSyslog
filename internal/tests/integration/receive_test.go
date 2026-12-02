@@ -76,7 +76,7 @@ func TestRecvConstantFlow(t *testing.T) {
 	newRecvJSONCfg.AutoScaling.MaxListeners = 4 // Disable scaling - tests cannot properly drain kernel UDP socket buffer
 	newRecvJSONCfg.AutoScaling.MinProcessors = 2
 	newRecvJSONCfg.AutoScaling.MinDefrags = 2
-	daemon, err := setupRecvDaemon(globalCtx, newRecvJSONCfg, testDir, priv, recvOutput)
+	daemon, err := setupRecvDaemon(globalCtx, newRecvJSONCfg, testDir, priv, nil, recvOutput)
 	if err != nil {
 		t.Fatalf("%v", err)
 	}

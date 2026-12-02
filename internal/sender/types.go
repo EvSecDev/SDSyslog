@@ -26,6 +26,10 @@ type JSONOptions struct {
 	State struct {
 		BaseFile string `json:"baseStateFile,omitempty"`
 	} `json:"state,omitzero"`
+	Heartbeats struct {
+		Enabled  bool             `json:"enabled"`
+		Interval parsing.Duration `json:"interval"`
+	} `json:"heartbeats"`
 	Network struct {
 		SourceAddress          string `json:"sourceAddress,omitempty"`
 		SourcePort             int    `json:"sourcePort,omitempty"`

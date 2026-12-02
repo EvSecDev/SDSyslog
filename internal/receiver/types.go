@@ -36,6 +36,14 @@ type JSONOptions struct {
 	State struct {
 		IPCSocketDirectory string `json:"ipcSocketDirectory,omitempty"`
 	} `json:"state,omitzero"`
+	Heartbeats struct {
+		Enabled         bool   `json:"enabled"`
+		StateDirectory  string `json:"stateDirectory"`
+		AlertThresholds struct {
+			PacketLossPercent int `json:"packetLossPercent"`
+			MissingIntervals  int `json:"missingIntervals"`
+		} `json:"alertThresholds"`
+	} `json:"heartbeats"`
 	Network struct {
 		Address string `json:"address"`
 		Port    int    `json:"port"`

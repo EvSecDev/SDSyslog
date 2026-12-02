@@ -64,7 +64,12 @@ func (step *InstallConfigStep) NeedsApply(ctx *context) (alreadyInstalled bool, 
 		ctx.logger.Verbose("Configuration file '%s' present, refusing to overwrite", step.configPath)
 		alreadyInstalled = true
 		return
+	} else if err != nil && !errors.Is(err, os.ErrNotExist) {
+		// Other issue
+		err = fmt.Errorf("failed checking file existence: %w", err)
+		return
 	}
+	err = nil // Config file does not exist, expected
 
 	ctx.logger.Verbose("Configuration file '%s' not present", step.configPath)
 	return

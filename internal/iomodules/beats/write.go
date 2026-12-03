@@ -33,7 +33,11 @@ func (mod *OutModule) Write(ctx context.Context, msg *protocol.Payload) (logsSen
 
 	fields := map[string]any{
 		// Minimum required fields
-		"@timestamp": msg.Timestamp,
+
+		// Explicit format with fixed 3-digit milliseconds.
+		// Go default JSON marshaling of time.Time (RFC3339Nano) omits fractional seconds when they are zero.
+		// Producing a timestamp like "2026-12-03T22:09:24Z" (at exact 0 sub-second) would be rejected.
+		"@timestamp": msg.Timestamp.UTC().Format("2006-01-02T15:04:05.000Z07:00"),
 		"message":    string(msg.Data),
 
 		// Common fields

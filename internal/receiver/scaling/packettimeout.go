@@ -30,7 +30,7 @@ func (instance *Instance) scaleTimeouts(ctx context.Context) {
 			return
 		}
 		instance.lastTimeoutScale = time.Now()
-		newDeadline := currentDeadline + 10*time.Millisecond
+		newDeadline := currentDeadline + packetTimeoutScaleUpStep
 		instance.Managers.Assembler.Config.PacketDeadline.Store(int64(newDeadline))
 		logctx.LogEvent(ctx, logctx.VerbosityProgress, logctx.InfoLog,
 			"Scaled up packet deadline from %dms to %dms (%d buckets timed out)\n",
@@ -44,7 +44,7 @@ func (instance *Instance) scaleTimeouts(ctx context.Context) {
 			return
 		}
 		instance.lastTimeoutScale = time.Now()
-		newDeadline := currentDeadline - 10*time.Millisecond
+		newDeadline := currentDeadline - packetTimeoutScaleDownStep
 		instance.Managers.Assembler.Config.PacketDeadline.Store(int64(newDeadline))
 		logctx.LogEvent(ctx, logctx.VerbosityProgress, logctx.InfoLog,
 			"Scaled down packet deadline from %dms to %dms\n",

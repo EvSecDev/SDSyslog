@@ -105,12 +105,7 @@ func (instance *Instance) run() {
 			totalPackets := len(packets)
 
 			for _, packet := range packets {
-				err := instance.outbox.PushWithRetry(packet, uint64(len(packet)), 4)
-				if err != nil {
-					logctx.LogStdErr(ctx, "failed to push fragment to output queue: %w\n", err)
-					instance.Metrics.Dropped.Add(1)
-					continue
-				}
+				instance.outbox.PushBlocking(ctx, packet, len(packet))
 
 				// Throttle output rate with highly fragmented message
 				if instance.throttlingEnabled && totalPackets > instance.outputThrottlingThreshold {

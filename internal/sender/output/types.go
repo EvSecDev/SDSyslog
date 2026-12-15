@@ -3,19 +3,16 @@ package output
 import (
 	"context"
 	"net"
-	"sdsyslog/internal/global"
 	"sdsyslog/internal/queue/mpmc"
 	"sync"
 	"sync/atomic"
 )
 
 type ManagerConfig struct {
-	MinQueueCapacity global.MinValue // Minimum queue size (also starting size)
-	MaxQueueCapacity global.MaxValue // Maximum queue size
-	MinInstanceCount atomic.Uint32   // Minimum number of instances at any one time
-	MaxInstanceCount atomic.Uint32   // Maximum number of instances at any one time
-	SourceAddress    *net.UDPAddr    // Source listen address
-	DestAddress      *net.UDPAddr
+	QueueCapacity int           // Minimum queue size (also starting size)
+	InstanceCount atomic.Uint32 // Number of instances
+	SourceAddress *net.UDPAddr  // Source listen address
+	DestAddress   *net.UDPAddr
 }
 
 type Manager struct {

@@ -162,6 +162,8 @@ func TestMultipleSenders(t *testing.T) {
 				newSendJSONCfg.Metrics.Interval = parsing.Duration(100 * time.Millisecond)
 				newSendJSONCfg.Metrics.MaxAge = parsing.Duration(5 * time.Minute)
 				newSendJSONCfg.Throttling.Enabled = true
+				newSendJSONCfg.Scaling.Outputs = 1
+				newSendJSONCfg.Scaling.Assemblers = 1
 				senderDaemon, err := setupSendDaemon(sendCtx, newSendJSONCfg, testDir, pub, nil, sendInput)
 				if err != nil {
 					t.Fatalf("%v", err)

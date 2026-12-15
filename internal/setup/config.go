@@ -236,14 +236,10 @@ func CreateSendTemplateConfig(filepath string) (err error) {
 	}()
 
 	var newCfg sender.JSONOptions
-	newCfg.AutoScaling.MinOutputs = 2
-	newCfg.AutoScaling.MinAssemblers = 2
-	newCfg.AutoScaling.MaxOutputs = 16
-	newCfg.AutoScaling.MaxAssemblers = 16
-	newCfg.AutoScaling.MinAssemblerQueueSize = global.DefaultMinQueueSize
-	newCfg.AutoScaling.MaxAssemblerQueueSize = global.DefaultMaxQueueSize
-	newCfg.AutoScaling.MinOutputQueueSize = global.DefaultMinQueueSize
-	newCfg.AutoScaling.MaxOutputQueueSize = global.DefaultMaxQueueSize
+	newCfg.Scaling.Outputs = 2
+	newCfg.Scaling.Assemblers = 2
+	newCfg.Scaling.AssemblerQueueSize = int(global.DefaultMaxQueueSize)
+	newCfg.Scaling.OutputQueueSize = int(global.DefaultMaxQueueSize)
 
 	newCfg.State.BaseFile = global.DefaultStateFile
 

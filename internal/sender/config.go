@@ -247,41 +247,28 @@ func (opts *JSONOptions) setDefaults() {
 		}
 	}
 
-	// Maximums
+	// Fixed Scaling
 	logicalCPUCount := runtime.NumCPU()
-	maxCPU := global.MaxValue(logicalCPUCount)
-	minCPU := global.MinValue(logicalCPUCount)
-	if opts.AutoScaling.MaxAssemblers == 0 {
-		opts.AutoScaling.MaxAssemblers = maxCPU
+	if opts.Scaling.Assemblers == 0 {
+		opts.Scaling.Assemblers = defaultAssemblerWorkers
+	} else if opts.Scaling.Assemblers > logicalCPUCount {
+		opts.Scaling.Assemblers = logicalCPUCount
 	}
-	if opts.AutoScaling.MaxOutputs == 0 {
-		opts.AutoScaling.MaxOutputs = maxCPU
-	}
-	if opts.AutoScaling.MaxOutputQueueSize == 0 {
-		opts.AutoScaling.MaxOutputQueueSize = global.DefaultMaxQueueSize
-	}
-	if opts.AutoScaling.MaxAssemblerQueueSize == 0 {
-		opts.AutoScaling.MaxAssemblerQueueSize = global.DefaultMaxQueueSize
+	if opts.Scaling.Outputs == 0 {
+		opts.Scaling.Outputs = defaultOutputWorkers
+	} else if opts.Scaling.Outputs > logicalCPUCount {
+		opts.Scaling.Outputs = logicalCPUCount
 	}
 
-	// Minimums
-	if opts.AutoScaling.MinAssemblers == 0 {
-		opts.AutoScaling.MinAssemblers = 1
+	if opts.Scaling.OutputQueueSize > int(global.DefaultMaxQueueSize) {
+		opts.Scaling.OutputQueueSize = int(global.DefaultMaxQueueSize)
+	} else if opts.Scaling.OutputQueueSize < int(global.DefaultMinQueueSize) {
+		opts.Scaling.OutputQueueSize = int(global.DefaultMinQueueSize)
 	}
-	if opts.AutoScaling.MinAssemblers > minCPU {
-		opts.AutoScaling.MinAssemblers = minCPU
-	}
-	if opts.AutoScaling.MinOutputs == 0 {
-		opts.AutoScaling.MinOutputs = 1
-	}
-	if opts.AutoScaling.MinOutputs > minCPU {
-		opts.AutoScaling.MinOutputs = minCPU
-	}
-	if opts.AutoScaling.MinAssemblerQueueSize == 0 {
-		opts.AutoScaling.MinAssemblerQueueSize = global.DefaultMinQueueSize
-	}
-	if opts.AutoScaling.MinOutputQueueSize == 0 {
-		opts.AutoScaling.MinOutputQueueSize = global.DefaultMinQueueSize
+	if opts.Scaling.AssemblerQueueSize > int(global.DefaultMaxQueueSize) {
+		opts.Scaling.AssemblerQueueSize = int(global.DefaultMaxQueueSize)
+	} else if opts.Scaling.AssemblerQueueSize < int(global.DefaultMinQueueSize) {
+		opts.Scaling.AssemblerQueueSize = int(global.DefaultMinQueueSize)
 	}
 
 	if opts.State.BaseFile == "" {

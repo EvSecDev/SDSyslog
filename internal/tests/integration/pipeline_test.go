@@ -117,8 +117,8 @@ func TestSendReceivePipeline(t *testing.T) {
 	newSendJSONCfg.Metrics.EnableQueryServer = false
 	newSendJSONCfg.Heartbeats.Enabled = true
 	newSendJSONCfg.Heartbeats.Interval = parsing.Duration(10 * time.Second)
-	newSendJSONCfg.AutoScaling.MinOutputs = 2
-	newSendJSONCfg.AutoScaling.MinAssemblers = 2
+	newSendJSONCfg.Scaling.Outputs = 4 // Too small value can stall test data long enough for packets to exceed deadline
+	newSendJSONCfg.Scaling.Assemblers = 4
 	newSendJSONCfg.Throttling.Enabled = true
 	senderDaemon, err := setupSendDaemon(globalCtx, newSendJSONCfg, testDir, pub, sigPriv, sendInput)
 	if err != nil {

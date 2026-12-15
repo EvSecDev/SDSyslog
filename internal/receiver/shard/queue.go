@@ -47,7 +47,7 @@ func (queue *Instance) push(ctx context.Context, bucketKey string, fragment *pro
 		for _, fragment := range bucket.Fragments {
 			haveSeq = append(haveSeq, fragment.MessageSeq)
 		}
-		logctx.LogStdWarn(ctx, "Received fragment with sequence %d after bucket %d was filled (bucket already has sequences %v)\n",
+		logctx.LogStdWarn(ctx, "Received fragment with sequence %d after bucket %s was filled (bucket already has sequences %v)\n",
 			fragment.MessageSeq, bucketKey, haveSeq)
 		bucket.Mutex.Unlock()
 		return

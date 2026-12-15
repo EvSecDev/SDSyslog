@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"net"
+	"sdsyslog/internal/global"
 	"sdsyslog/internal/logctx"
 	"sdsyslog/internal/parsing"
 	"sdsyslog/internal/queue/mpmc"
@@ -31,14 +32,14 @@ func (config *ManagerConfig) NewManager(ctx context.Context) (new *Manager, err 
 
 	// Setup input queue
 	inQueue, err := mpmc.New[[]byte](logctx.GetTagList(ctx),
-		parsing.ToUint64(int(config.MinQueueCapacity)),
-		config.MinQueueCapacity,
-		config.MaxQueueCapacity)
+		parsing.ToUint64(config.QueueCapacity),
+		global.MinValue(config.QueueCapacity),
+		global.MaxValue(config.QueueCapacity))
 	if err != nil {
 		return
 	}
 
-	startInstances := make([]*Instance, 0, config.MinInstanceCount.Load())
+	startInstances := make([]*Instance, 0, config.InstanceCount.Load())
 
 	new = &Manager{
 		Config:  config,
@@ -52,23 +53,11 @@ func (config *ManagerConfig) NewManager(ctx context.Context) (new *Manager, err 
 
 // Checks manager configuration for invalid/missing values
 func (config *ManagerConfig) validate() (err error) {
-	if config.MinQueueCapacity == 0 {
-		err = fmt.Errorf("empty MinQueueCapacity")
+	if config.QueueCapacity == 0 {
+		err = fmt.Errorf("empty QueueCapacity")
 	}
-	if config.MaxQueueCapacity == 0 {
-		err = fmt.Errorf("empty MaxQueueCapacity")
-	}
-	if int(config.MinQueueCapacity) >= int(config.MaxQueueCapacity) {
-		err = fmt.Errorf("minimum queue capacity cannot be equal to or less than max queue capacity")
-	}
-	if config.MinInstanceCount.Load() == 0 {
-		err = fmt.Errorf("empty MinQueueCapacity")
-	}
-	if config.MaxInstanceCount.Load() == 0 {
-		err = fmt.Errorf("empty MaxQueueCapacity")
-	}
-	if config.MinInstanceCount.Load() > config.MaxInstanceCount.Load() {
-		err = fmt.Errorf("minimum instance count cannot be less than max instance count")
+	if config.InstanceCount.Load() == 0 {
+		err = fmt.Errorf("empty InstanceCount")
 	}
 	if config.SourceAddress == nil {
 		err = fmt.Errorf("empty source address")

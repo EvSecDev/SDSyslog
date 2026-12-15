@@ -5,7 +5,6 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"sdsyslog/internal/global"
 	metricGlb "sdsyslog/internal/metrics"
 	"sdsyslog/internal/parsing"
 	"sdsyslog/internal/sender/metrics"
@@ -44,16 +43,12 @@ type JSONOptions struct {
 		EnableQueryServer bool             `json:"enableHTTPQueryServer"`
 		QueryServerPort   int              `json:"HTTPQueryServerPort"`
 	} `json:"metrics"`
-	AutoScaling struct {
-		MinOutputs            global.MinValue `json:"minOutputs,omitempty"`
-		MaxOutputs            global.MaxValue `json:"maxOutputs,omitempty"`
-		MinAssemblers         global.MinValue `json:"minAssemblers,omitempty"`
-		MaxAssemblers         global.MaxValue `json:"maxAssemblers,omitempty"`
-		MinOutputQueueSize    global.MinValue `json:"minOutputQueueSize,omitempty"`
-		MaxOutputQueueSize    global.MaxValue `json:"maxOutputQueueSize,omitempty"`
-		MinAssemblerQueueSize global.MinValue `json:"minAssemblerQueueSize,omitempty"`
-		MaxAssemblerQueueSize global.MaxValue `json:"maxAssemblerQueueSize,omitempty"`
-	} `json:"autoscaling"`
+	Scaling struct {
+		Outputs            int `json:"outputs,omitempty"`
+		Assemblers         int `json:"assemblers,omitempty"`
+		OutputQueueSize    int `json:"outputQueueSize,omitempty"`
+		AssemblerQueueSize int `json:"assemblerQueueSize,omitempty"`
+	} `json:"scaling"`
 	Throttling struct {
 		Enabled              bool             `json:"enabled"`
 		MinFragmentThreshold int              `json:"minimumFragmentThreshold"`

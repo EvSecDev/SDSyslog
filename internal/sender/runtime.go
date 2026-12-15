@@ -37,13 +37,11 @@ func (daemon *Daemon) Start() (err error) {
 
 	// Stage 3 - Output Manager
 	outMgrConf := &output.ManagerConfig{
-		MinQueueCapacity: daemon.opts.AutoScaling.MinOutputQueueSize,
-		MaxQueueCapacity: daemon.opts.AutoScaling.MaxOutputQueueSize,
-		SourceAddress:    daemon.cfg.sourceSocket,
-		DestAddress:      daemon.cfg.destSocket,
+		QueueCapacity: daemon.opts.Scaling.OutputQueueSize,
+		SourceAddress: daemon.cfg.sourceSocket,
+		DestAddress:   daemon.cfg.destSocket,
 	}
-	outMgrConf.MinInstanceCount.Store(uint32(daemon.opts.AutoScaling.MinOutputs)) //nolint:gosec // G115: config value bounded
-	outMgrConf.MaxInstanceCount.Store(uint32(daemon.opts.AutoScaling.MaxOutputs)) //nolint:gosec // G115: config value bounded
+	outMgrConf.InstanceCount.Store(uint32(daemon.opts.Scaling.Outputs)) //nolint:gosec // G115: config value bounded
 	daemon.Mgrs.Out, err = outMgrConf.NewManager(daemon.ctx)
 	if err != nil {
 		err = fmt.Errorf("error creating new output instance manager: %w", err)
@@ -51,16 +49,15 @@ func (daemon *Daemon) Start() (err error) {
 	}
 
 	// Stage 3 - Output Instances
-	for range int(daemon.opts.AutoScaling.MinOutputs) {
+	for range daemon.opts.Scaling.Outputs {
 		_ = daemon.Mgrs.Out.AddInstance()
 	}
 	logctx.LogEvent(daemon.ctx, logctx.VerbosityProgress, logctx.InfoLog,
-		"%d output instance(s) started successfully\n", daemon.opts.AutoScaling.MinOutputs)
+		"%d output instance(s) started successfully\n", daemon.opts.Scaling.Outputs)
 
 	// Stage 2 - Assembler Manager
 	pkgMgrConf := &assembler.ManagerConfig{
-		MinQueueCapacity:          daemon.opts.AutoScaling.MinAssemblerQueueSize,
-		MaxQueueCapacity:          daemon.opts.AutoScaling.MaxAssemblerQueueSize,
+		QueueCapacity:             daemon.opts.Scaling.AssemblerQueueSize,
 		OverrideMaxPayloadSize:    daemon.opts.Network.OverrideMaxPayloadSize,
 		DestinationIP:             daemon.cfg.destSocket.IP.String(),
 		CryptoSuiteName:           daemon.opts.Crypto.TransportSuite,
@@ -69,8 +66,7 @@ func (daemon *Daemon) Start() (err error) {
 		OutputThrottlingThreshold: daemon.opts.Throttling.MinFragmentThreshold,
 		OutputThrottlingTime:      time.Duration(daemon.opts.Throttling.PerFragmentDelay),
 	}
-	pkgMgrConf.MinInstanceCount.Store(uint32(daemon.opts.AutoScaling.MinAssemblers)) //nolint:gosec // G115: config value bounded
-	pkgMgrConf.MaxInstanceCount.Store(uint32(daemon.opts.AutoScaling.MaxAssemblers)) //nolint:gosec // G115: config value bounded
+	pkgMgrConf.InstanceCount.Store(uint32(daemon.opts.Scaling.Assemblers)) //nolint:gosec // G115: config value bounded
 	daemon.Mgrs.Assem, err = pkgMgrConf.NewManager(daemon.ctx, daemon.Mgrs.Out.InQueue)
 	if err != nil {
 		err = fmt.Errorf("error creating new assembly instance manager: %w", err)
@@ -78,11 +74,11 @@ func (daemon *Daemon) Start() (err error) {
 	}
 
 	// Stage 2 - Assembler Instance
-	for range int(daemon.opts.AutoScaling.MinAssemblers) {
+	for range daemon.opts.Scaling.Assemblers {
 		_ = daemon.Mgrs.Assem.AddInstance()
 	}
 	logctx.LogEvent(daemon.ctx, logctx.VerbosityProgress, logctx.InfoLog,
-		"%d assembler instance(s) started successfully\n", daemon.opts.AutoScaling.MinAssemblers)
+		"%d assembler instance(s) started successfully\n", daemon.opts.Scaling.Assemblers)
 
 	if daemon.opts.Heartbeats.Enabled {
 		heartbeats.NewSender(daemon.ctx, time.Duration(daemon.opts.Heartbeats.Interval), daemon.Mgrs.Assem.InQueue)

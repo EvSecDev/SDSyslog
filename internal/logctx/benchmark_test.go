@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-func BenchmarkLogEvent_SingleProducer(b *testing.B) {
+func BenchmarkLogEvent_SingleProducer_Variables(b *testing.B) {
 	ctx := context.Background()
 	done := make(chan struct{})
 
@@ -23,6 +23,32 @@ func BenchmarkLogEvent_SingleProducer(b *testing.B) {
 	b.ResetTimer()
 	for i := range b.N {
 		LogStdInfo(ctx, "benchmark message %d", i)
+	}
+}
+
+func BenchmarkLogEvent_ConstantMessage(b *testing.B) {
+	ctx := context.Background()
+	done := make(chan struct{})
+
+	ctx = New(ctx, NSTest, 5, done)
+	logger := GetLogger(ctx)
+
+	if logger == nil {
+		b.Fatal("logger is nil")
+	}
+
+	b.ReportAllocs()
+	b.SetBytes(1)
+
+	const maxQueue = 10_000
+	for b.Loop() {
+		LogStdInfo(ctx, "benchmark message")
+
+		if len(logger.queue) > maxQueue {
+			logger.mutex.Lock()
+			logger.queue = logger.queue[len(logger.queue)-maxQueue:]
+			logger.mutex.Unlock()
+		}
 	}
 }
 

@@ -2,6 +2,7 @@ package heartbeats
 
 import (
 	"context"
+	"sdsyslog/internal/logctx"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -442,5 +443,100 @@ func TestApplyHeartbeat_RestartGap(t *testing.T) {
 	if !strings.Contains(captured[0].Message, "Packet loss") ||
 		!strings.Contains(captured[0].Message, "host-restart") {
 		t.Fatalf("expected real-loss alert on second post-restart heartbeat, got: %s", captured[0].Message)
+	}
+}
+
+func TestApplyHeartbeat_RecoveryLogging(t *testing.T) {
+	const (
+		interval = 60 * time.Second
+		grace    = 200 * time.Millisecond
+	)
+
+	tests := []struct {
+		name          string
+		gap           time.Duration // time since the previous heartbeat; 0 = first heartbeat
+		preAlertAtAgo time.Duration // 0 = no dead host alert fired
+		wantEvent     bool
+		wantSeverity  string
+		wantContains  string
+	}{
+		{
+			name:          "late arrival reports lateness only",
+			gap:           interval + grace + 600*time.Millisecond,
+			preAlertAtAgo: 400 * time.Millisecond,
+			wantEvent:     true,
+			wantSeverity:  logctx.InfoLog,
+			wantContains:  "Late arrival only, no interval lost",
+		},
+		{
+			name:          "missed interval reports absorption",
+			gap:           2*interval + grace + 400*time.Millisecond,
+			preAlertAtAgo: time.Second,
+			wantEvent:     true,
+			wantSeverity:  logctx.WarnLog,
+			wantContains:  "1 interval(s) lost entirely",
+		},
+		{
+			name:          "two missed intervals report absorption",
+			gap:           3*interval + grace + 400*time.Millisecond,
+			preAlertAtAgo: time.Second,
+			wantEvent:     true,
+			wantSeverity:  logctx.WarnLog,
+			wantContains:  "2 interval(s) lost entirely",
+		},
+		{
+			name:      "no alert during gap stays silent",
+			gap:       5 * interval,
+			wantEvent: false,
+		},
+		{
+			name:          "first heartbeat stays silent",
+			preAlertAtAgo: time.Second,
+			wantEvent:     false,
+		},
+		{
+			name:          "on-time arrival stays silent",
+			gap:           interval - time.Second,
+			preAlertAtAgo: time.Second,
+			wantEvent:     false,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			events := setupLogCapture(t)
+
+			deadline := &atomic.Int64{}
+			deadline.Store(int64(grace))
+			track := &receiverTracker{
+				ctx:            pkgCtx,
+				thresholds:     AlertConfig{PacketLossPercent: 90},
+				stateDirectory: t.TempDir(),
+				packetDeadline: deadline,
+			}
+			lastHeartbeat := int64(0)
+			if test.gap > 0 {
+				lastHeartbeat = time.Now().Add(-test.gap).UnixNano()
+			}
+			host := testHost(int64(interval/time.Second), lastHeartbeat, 1, 0)
+			if test.preAlertAtAgo > 0 {
+				host.lastDeadAlertAt.Store(time.Now().Add(-test.preAlertAtAgo).UnixNano())
+			}
+
+			applyHeartbeat(track, host, testPacket("host-recovery", 10))
+
+			if !test.wantEvent {
+				assertNoEvents(t, events)
+				return
+			}
+			captured := waitForEvents(t, events, 1)
+			if captured[0].Severity != test.wantSeverity {
+				t.Errorf("severity = %s, want %s", captured[0].Severity, test.wantSeverity)
+			}
+			if !strings.Contains(captured[0].Message, "host-recovery") ||
+				!strings.Contains(captured[0].Message, test.wantContains) {
+				t.Errorf("message = %q, want it to contain %q", captured[0].Message, test.wantContains)
+			}
+		})
 	}
 }

@@ -3,6 +3,7 @@ package heartbeats
 import (
 	"fmt"
 	"sdsyslog/internal/logctx"
+	"sdsyslog/internal/parsing"
 	"sdsyslog/pkg/protocol"
 	"time"
 )
@@ -22,6 +23,7 @@ import (
 // Under the one-interval-lateness assumption the decision never over-reports.
 func applyHeartbeat(track *receiverTracker, host *recvHostState, packet *protocol.Payload) {
 	now := time.Now().UnixNano()
+	previousHeartbeatAt := host.lastHeartbeatAt.Load()
 	packetCount, _ := packet.CustomFields[CtxKeyPacketCount].(uint64) // Already type validated
 	received := host.packetsReceived.Load()
 
@@ -93,6 +95,9 @@ func applyHeartbeat(track *receiverTracker, host *recvHostState, packet *protoco
 			}
 		}
 	}
+	// Resolve any dead host alert with the arrival detail.
+	logHeartbeatRecovery(track, host, previousHeartbeatAt, now, packet.Hostname)
+
 	host.hasPriorHeartbeat = true
 	host.lastHeartbeatAt.Store(now)
 	host.countBase.Store(received)
@@ -116,4 +121,63 @@ func applyHeartbeat(track *receiverTracker, host *recvHostState, packet *protoco
 	} else {
 		host.lossRingHead = (host.lossRingHead + 1) % lossRingCapacity
 	}
+}
+
+// Resolves a dead host alert against the arriving heartbeat.
+// A late arrival is reported as lateness only (Info).
+// Intervals missed entirely are reported as absorbed loss (Warn).
+// Silent unless an alert fired during this gap: receiver restarts and on-time arrivals produce nothing.
+func logHeartbeatRecovery(track *receiverTracker, host *recvHostState,
+	previousHeartbeatAt int64, now int64, hostname string,
+) {
+	if previousHeartbeatAt == 0 {
+		return
+	}
+	if host.lastDeadAlertAt.Load() == 0 {
+		return
+	}
+
+	intervalSeconds := host.interval.Load()
+	if intervalSeconds <= 0 {
+		return
+	}
+	intervalNs := intervalSeconds * int64(time.Second)
+
+	graceNs := int64(0)
+	if track.packetDeadline != nil {
+		graceNs = track.packetDeadline.Load()
+	}
+
+	gapNs := now - previousHeartbeatAt
+	deadlineNs := intervalNs + graceNs
+	if gapNs < deadlineNs {
+		return
+	}
+
+	// Same missed-interval arithmetic as the dead host scanner.
+	missedIntervals := (gapNs - graceNs) / intervalNs
+	// This heartbeat fills one missed slot; the rest were lost.
+	lostEntirely := missedIntervals - 1
+
+	gapFormatted := parsing.TrimDurationPrecision(time.Duration(gapNs), 2)
+
+	baseLog := fmt.Sprintf("Heartbeat recovery from %s", hostname)
+
+	if lostEntirely <= 0 {
+		overrunNs := gapNs - deadlineNs
+		overrunFormatted := parsing.TrimDurationPrecision(time.Duration(overrunNs), 2)
+		deadlineFormatted := parsing.TrimDurationPrecision(time.Duration(deadlineNs), 2)
+
+		detail := fmt.Sprintf("arrived %s after the previous heartbeat (deadline %s, overrun %s)",
+			gapFormatted, deadlineFormatted, overrunFormatted)
+		logctx.LogStdInfo(track.ctx, "%s: %s. Late arrival only, no interval lost.\n",
+			baseLog, detail)
+		return
+	}
+
+	detail := fmt.Sprintf("arrived %s after the previous heartbeat. %d interval(s) lost entirely",
+		gapFormatted, lostEntirely)
+	logctx.LogStdWarn(track.ctx,
+		"%s: %s. Packet loss for them is absorbed here and not reported.\n",
+		baseLog, detail)
 }

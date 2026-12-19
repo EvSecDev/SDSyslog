@@ -214,6 +214,8 @@ While the sender remains silent, the alert repeats at increasing intervals, neve
 
 Alerting stops automatically as soon as the next heartbeat from that sender arrives.
 
+The heartbeat that stops the alert logs a recovery message: late arrivals report their deadline overrun, while senders that missed whole intervals report how many intervals of loss were absorbed into the following span.
+
 To permanently stop tracking a sender that is being decommissioned, see [Removing a sender](#removing-a-sender).
 
 ### Packet loss alerts

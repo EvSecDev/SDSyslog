@@ -328,3 +328,7 @@ Packet loss is measured as sent versus accepted: packets the receiver drops befo
 
 A lost heartbeat widens the following evaluation span; loss attributable to the lost heartbeat's own interval is not reported (bounded to a single interval).
 A delayed heartbeat produces zero loss for its widened span.
+
+The arrival that resolves a dead host alert shall log a recovery message.
+A lateness-only arrival reports the deadline overrun.
+Intervals lost entirely are reported as absorbed, unreported loss.

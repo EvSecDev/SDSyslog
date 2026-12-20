@@ -315,6 +315,8 @@ func CreateSendTemplateConfig(filepath string) (err error) {
 	newCfg.Throttling.Enabled = true
 	newCfg.Throttling.MinFragmentThreshold = sender.DefaultOutputThrottlingThreshold
 	newCfg.Throttling.PerFragmentDelay = parsing.Duration(sender.DefaultOutputThrottlingTime)
+	newCfg.Throttling.MaximumPacketsPerSecond = sender.DefaultRateLimitPacketsPerSecond
+	newCfg.Throttling.MaximumBurstPackets = sender.DefaultRateLimitBurstPackets
 
 	newCfg.Metrics.MaxAge = parsing.Duration(72 * time.Hour)
 	newCfg.Metrics.Interval = parsing.Duration(5 * time.Second)

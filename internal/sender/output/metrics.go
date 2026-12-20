@@ -12,13 +12,15 @@ type MetricStorage struct {
 	SumPacketBytes atomic.Uint64
 	MaxPacketBytes atomic.Uint64
 	Dropped        atomic.Uint64
+	RateLimited    atomic.Uint64
 }
 
 // Metric Names
 const (
-	MTSentPackets string = "total_sent_packets"
-	MTSumPktSizes string = "sum_packet_size"
-	MTMaxPktSize  string = "maximum_packet_size"
+	MTSentPackets        string = "total_sent_packets"
+	MTSumPktSizes        string = "sum_packet_size"
+	MTMaxPktSize         string = "maximum_packet_size"
+	MTRateLimitedPackets string = "rate_limited_packets"
 )
 
 func (instance *Instance) CollectMetrics(interval time.Duration) (collection []*metrics.Metric) {
@@ -33,6 +35,7 @@ func (instance *Instance) CollectMetrics(interval time.Duration) (collection []*
 	sumPktSizeB := instance.Metrics.SumPacketBytes.Swap(0)
 	maxPktSizeB := instance.Metrics.MaxPacketBytes.Swap(0)
 	dropped := instance.Metrics.Dropped.Swap(0)
+	rateLimited := instance.Metrics.RateLimited.Swap(0)
 
 	// Record read time
 	recordTime := time.Now()
@@ -80,6 +83,18 @@ func (instance *Instance) CollectMetrics(interval time.Duration) (collection []*
 			Namespace:   namespace,
 			Value: metrics.MetricValue{
 				Raw:      dropped,
+				Unit:     "count",
+				Interval: interval,
+			},
+			Type:      metrics.Counter,
+			Timestamp: recordTime,
+		},
+		{
+			Name:        MTRateLimitedPackets,
+			Description: "Regular-lane packets that waited for a rate limit token",
+			Namespace:   namespace,
+			Value: metrics.MetricValue{
+				Raw:      rateLimited,
 				Unit:     "count",
 				Interval: interval,
 			},

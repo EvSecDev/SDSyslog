@@ -291,11 +291,20 @@ func (opts *JSONOptions) setDefaults() {
 		opts.Metrics.Interval = parsing.Duration(15 * time.Second)
 	}
 
-	if opts.Throttling.MinFragmentThreshold == 0 {
-		opts.Throttling.MinFragmentThreshold = DefaultOutputThrottlingThreshold
-	}
-	if opts.Throttling.PerFragmentDelay == 0 {
-		opts.Throttling.PerFragmentDelay = parsing.Duration(DefaultOutputThrottlingTime)
+	// Throttling
+	if opts.Throttling.Enabled {
+		if opts.Throttling.MinFragmentThreshold == 0 {
+			opts.Throttling.MinFragmentThreshold = DefaultOutputThrottlingThreshold
+		}
+		if opts.Throttling.PerFragmentDelay == 0 {
+			opts.Throttling.PerFragmentDelay = parsing.Duration(DefaultOutputThrottlingTime)
+		}
+		if opts.Throttling.MaximumPacketsPerSecond == 0 {
+			opts.Throttling.MaximumPacketsPerSecond = DefaultRateLimitPacketsPerSecond
+		}
+		if opts.Throttling.MaximumBurstPackets == 0 {
+			opts.Throttling.MaximumBurstPackets = DefaultRateLimitBurstPackets
+		}
 	}
 }
 

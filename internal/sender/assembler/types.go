@@ -26,17 +26,21 @@ type ManagerConfig struct {
 }
 
 type Manager struct {
-	Config    *ManagerConfig                 // Configuration Values
-	Instances atomic.Pointer[[]*Instance]    // Individual output workers
-	InQueue   *mpmc.Queue[*protocol.Message] // Messages from source processors
-	outQueue  *mpmc.Queue[[]byte]            // Queued packets to be sent
-	ctx       context.Context
+	Config           *ManagerConfig                 // Configuration Values
+	Instances        atomic.Pointer[[]*Instance]    // Individual output workers
+	InQueue          *mpmc.Queue[*protocol.Message] // Messages from source processors
+	PriorityInQueue  *mpmc.Queue[*protocol.Message] // Priority messages from processors
+	outQueue         *mpmc.Queue[[]byte]            // Queued packets to be sent
+	priorityOutQueue *mpmc.Queue[[]byte]            // Priority queued packets to be sent
+	ctx              context.Context
 }
 
 type Instance struct {
-	inbox   *mpmc.Queue[*protocol.Message] // messages from processors
-	outbox  *mpmc.Queue[[]byte]            // fragments for sender
-	Metrics MetricStorage
+	inbox          *mpmc.Queue[*protocol.Message] // messages from processors
+	priorityInbox  *mpmc.Queue[*protocol.Message] // priority messages from processors
+	outbox         *mpmc.Queue[[]byte]            // fragments for sender
+	priorityOutbox *mpmc.Queue[[]byte]            // priority fragments for sender
+	Metrics        MetricStorage
 
 	cryptoSuiteID  uint8
 	sigSuiteID     uint8

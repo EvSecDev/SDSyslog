@@ -16,6 +16,8 @@ Warning: This program is still in development and *may* contain bugs.
 - Encrypted payloads
 - Robust loss detection (packet loss/sender failure) via heartbeats
 - Message input filtering via config driven filters
+- Priority send lane: heartbeats and internal logs never queue behind regular traffic
+- Sender rate limiting (configurable packets/second)
 - Supported inputs:
   - Multiple files
   - Journald
@@ -267,6 +269,20 @@ The sender daemon JSON configuration has a section for filters.
 Anything defined in this section will attempt to match messages from external sources and drop the message if it matches.
 
 Use `sdsyslog configure -c example.json --send-config-template` to generate an example configuration file containing some of these filters.
+
+## Rate Limiting
+
+The sender daemon can cap its outbound packet rate with a token bucket.
+The settings live in the `throttling` block of the sender JSON configuration:
+
+- `throttling.enabled` turns on throttling and rate limiting together.
+- `throttling.maxPacketsPerSecond` - standard-lane packets per second (default 5000).
+- `throttling.maxBurstPackets` - token bucket burst capacity (default 500).
+
+Only standard traffic is paced.
+Heartbeats and internal (self-)log messages travel on a priority lane that is never rate limited, so loss detection stays prompt under heavy send load.
+
+Packets that had to wait for a token are reported in the `rate_limited_packets` metric.
 
 ## Notes
 

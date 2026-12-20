@@ -15,10 +15,14 @@ import (
 )
 
 // Creates new instance manager
-func (config *ManagerConfig) NewManager(ctx context.Context, outbox *mpmc.Queue[[]byte]) (new *Manager, err error) {
-	// Double check queue - should never get past build
+func (config *ManagerConfig) NewManager(ctx context.Context, outbox, priorityOutbox *mpmc.Queue[[]byte]) (new *Manager, err error) {
+	// Double check queues - should never get past build
 	if outbox == nil {
 		err = fmt.Errorf("assembler manager received empty outbox queue variable")
+		return
+	}
+	if priorityOutbox == nil {
+		err = fmt.Errorf("assembler manager received empty priority outbox queue variable")
 		return
 	}
 
@@ -55,13 +59,24 @@ func (config *ManagerConfig) NewManager(ctx context.Context, outbox *mpmc.Queue[
 		return
 	}
 
+	// Priority inbox: heartbeats and internal logs bypass the regular lane
+	priorityInbox, err := mpmc.New[*protocol.Message](logctx.GetTagList(ctx),
+		parsing.ToUint64(config.QueueCapacity),
+		global.MinValue(config.QueueCapacity),
+		global.MaxValue(config.QueueCapacity))
+	if err != nil {
+		return
+	}
+
 	startInstances := make([]*Instance, 0, config.InstanceCount.Load())
 
 	new = &Manager{
-		Config:   config,
-		InQueue:  inbox,
-		outQueue: outbox,
-		ctx:      ctx,
+		Config:           config,
+		InQueue:          inbox,
+		PriorityInQueue:  priorityInbox,
+		outQueue:         outbox,
+		priorityOutQueue: priorityOutbox,
+		ctx:              ctx,
 	}
 
 	var validName bool

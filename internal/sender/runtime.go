@@ -2,6 +2,7 @@
 package sender
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net"
@@ -15,6 +16,7 @@ import (
 	"sdsyslog/internal/logctx"
 	"sdsyslog/internal/metrics/server"
 	"sdsyslog/internal/parsing"
+	"sdsyslog/internal/queue/mpmc"
 	"sdsyslog/internal/sender/assembler"
 	"sdsyslog/internal/sender/ingest"
 	"sdsyslog/internal/sender/metrics"
@@ -37,9 +39,12 @@ func (daemon *Daemon) Start() (err error) {
 
 	// Stage 3 - Output Manager
 	outMgrConf := &output.ManagerConfig{
-		QueueCapacity: daemon.opts.Scaling.OutputQueueSize,
-		SourceAddress: daemon.cfg.sourceSocket,
-		DestAddress:   daemon.cfg.destSocket,
+		QueueCapacity:             daemon.opts.Scaling.OutputQueueSize,
+		SourceAddress:             daemon.cfg.sourceSocket,
+		DestAddress:               daemon.cfg.destSocket,
+		RateLimitEnabled:          daemon.opts.Throttling.Enabled,
+		RateLimitPacketsPerSecond: daemon.opts.Throttling.MaximumPacketsPerSecond,
+		RateLimitBurstPackets:     daemon.opts.Throttling.MaximumBurstPackets,
 	}
 	outMgrConf.InstanceCount.Store(uint32(daemon.opts.Scaling.Outputs)) //nolint:gosec // G115: config value bounded
 	daemon.Mgrs.Out, err = outMgrConf.NewManager(daemon.ctx)
@@ -67,7 +72,7 @@ func (daemon *Daemon) Start() (err error) {
 		OutputThrottlingTime:      time.Duration(daemon.opts.Throttling.PerFragmentDelay),
 	}
 	pkgMgrConf.InstanceCount.Store(uint32(daemon.opts.Scaling.Assemblers)) //nolint:gosec // G115: config value bounded
-	daemon.Mgrs.Assem, err = pkgMgrConf.NewManager(daemon.ctx, daemon.Mgrs.Out.InQueue)
+	daemon.Mgrs.Assem, err = pkgMgrConf.NewManager(daemon.ctx, daemon.Mgrs.Out.InQueue, daemon.Mgrs.Out.PriorityInQueue)
 	if err != nil {
 		err = fmt.Errorf("error creating new assembly instance manager: %w", err)
 		return
@@ -81,12 +86,12 @@ func (daemon *Daemon) Start() (err error) {
 		"%d assembler instance(s) started successfully\n", daemon.opts.Scaling.Assemblers)
 
 	if daemon.opts.Heartbeats.Enabled {
-		heartbeats.NewSender(daemon.ctx, time.Duration(daemon.opts.Heartbeats.Interval), daemon.Mgrs.Assem.InQueue)
+		heartbeats.NewSender(daemon.ctx, time.Duration(daemon.opts.Heartbeats.Interval), daemon.Mgrs.Assem.PriorityInQueue)
 	}
 
 	// Swap internal logger to assembler if requested
 	if daemon.opts.Inputs.SendInternalLogs {
-		daemon.Mgrs.LogInjector, err = internallogger.NewSenderInjector(daemon.ctx, daemon.Mgrs.Assem.InQueue)
+		daemon.Mgrs.LogInjector, err = internallogger.NewSenderInjector(daemon.ctx, daemon.Mgrs.Assem.PriorityInQueue)
 		if err != nil {
 			err = fmt.Errorf("failed creating internal logger pipeline injector: %w", err)
 			daemon.Shutdown()
@@ -264,17 +269,9 @@ func (daemon *Daemon) Shutdown() {
 	}
 
 	// Stop assemblers
-	//nolint:dupl // deferred work - intentionally identical to output shutdown for now
 	if daemon.Mgrs.Assem != nil {
-		logctx.LogEvent(daemon.ctx, logctx.VerbosityProgress, logctx.InfoLog,
-			"Draining assembler worker queue...\n")
-
-		queue := daemon.Mgrs.Assem.InQueue.ActiveWrite.Load()
-		queue.ResyncDepthMetric()
-		success, last := atomics.WaitUntilZero(&queue.Metrics.Depth, 10*time.Second)
-		if !success {
-			logctx.LogStdWarn(daemon.ctx, "assembler inbox queue did not empty in time: dropped %d messages\n", last)
-		}
+		drainQueueOnShutdown(daemon.ctx, daemon.Mgrs.Assem.InQueue, "assembler inbox")
+		drainQueueOnShutdown(daemon.ctx, daemon.Mgrs.Assem.PriorityInQueue, "assembler priority inbox")
 
 		for {
 			instanceList := daemon.Mgrs.Assem.Instances.Load()
@@ -295,17 +292,9 @@ func (daemon *Daemon) Shutdown() {
 	}
 
 	// Stop output workers
-	//nolint:dupl // deferred work - intentionally identical to assembler shutdown for now
 	if daemon.Mgrs.Out != nil {
-		logctx.LogEvent(daemon.ctx, logctx.VerbosityProgress, logctx.InfoLog,
-			"Draining output worker queue...\n")
-
-		queue := daemon.Mgrs.Out.InQueue.ActiveWrite.Load()
-		queue.ResyncDepthMetric()
-		success, last := atomics.WaitUntilZero(&queue.Metrics.Depth, 10*time.Second)
-		if !success {
-			logctx.LogStdWarn(daemon.ctx, "output inbox queue did not empty in time: dropped %d messages\n", last)
-		}
+		drainQueueOnShutdown(daemon.ctx, daemon.Mgrs.Out.InQueue, "output inbox")
+		drainQueueOnShutdown(daemon.ctx, daemon.Mgrs.Out.PriorityInQueue, "output priority inbox")
 
 		for {
 			instanceList := daemon.Mgrs.Out.Instances.Load()
@@ -342,5 +331,18 @@ func (daemon *Daemon) Shutdown() {
 		logctx.LogStdWarn(daemon.ctx, "Timeout: send daemon component did not shutdown within %v seconds (total elapsed: %s)",
 			ShutdownTimeout.Seconds(), parsing.TrimDurationPrecision(time.Since(shutdownTime), 2))
 		return
+	}
+}
+
+// Drains queue depth to zero, warning when it times out
+func drainQueueOnShutdown[T any](ctx context.Context, queue *mpmc.Queue[T], label string) {
+	logctx.LogEvent(ctx, logctx.VerbosityProgress, logctx.InfoLog,
+		"Draining %s queue...\n", label)
+
+	inst := queue.ActiveWrite.Load()
+	inst.ResyncDepthMetric()
+	success, last := atomics.WaitUntilZero(&inst.Metrics.Depth, 10*time.Second)
+	if !success {
+		logctx.LogStdWarn(ctx, "%s queue did not empty in time: dropped %d messages\n", label, last)
 	}
 }

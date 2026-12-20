@@ -5,6 +5,7 @@ import (
 	"sdsyslog/internal/atomics"
 	"sdsyslog/internal/heartbeats"
 	"sdsyslog/internal/logctx"
+	"sdsyslog/internal/queue/mpmc"
 )
 
 func (manager *Manager) newWorker() (new *Instance) {
@@ -13,9 +14,11 @@ func (manager *Manager) newWorker() (new *Instance) {
 	}
 
 	new = &Instance{
-		inbox:   manager.InQueue,
-		conn:    manager.outDest,
-		Metrics: MetricStorage{},
+		inbox:         manager.InQueue,
+		priorityInbox: manager.PriorityInQueue,
+		conn:          manager.outDest,
+		rateLimiter:   manager.rateLimiter,
+		Metrics:       MetricStorage{},
 	}
 	return
 }
@@ -44,12 +47,23 @@ func (instance *Instance) run() {
 				}
 			}()
 
-			frag, ok := instance.inbox.Pop(ctx)
+			frag, source, ok := mpmc.PopAny(ctx, instance.priorityInbox, instance.inbox)
 			if !ok {
 				return
 			}
 			// Subtract data size from sum
-			atomics.Subtract(&instance.inbox.ActiveWrite.Load().Metrics.Bytes, uint64(len(frag)))
+			atomics.Subtract(&source.ActiveWrite.Load().Metrics.Bytes, uint64(len(frag)))
+
+			// Pace standard queue writes with the shared token bucket
+			if instance.rateLimiter != nil && source == instance.inbox {
+				acquired, _, starved := instance.rateLimiter.Wait(ctx)
+				if starved {
+					instance.Metrics.RateLimited.Add(1)
+				}
+				if !acquired {
+					return // Context cancelled mid-wait
+				}
+			}
 
 			_, err := instance.conn.Write(frag)
 			if err != nil {

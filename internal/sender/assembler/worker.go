@@ -6,6 +6,7 @@ import (
 	"sdsyslog/internal/atomics"
 	"sdsyslog/internal/logctx"
 	"sdsyslog/internal/parsing"
+	"sdsyslog/internal/queue/mpmc"
 	"sdsyslog/pkg/protocol"
 	"time"
 )
@@ -17,7 +18,9 @@ func (manager *Manager) newWorker() (new *Instance) {
 
 	new = &Instance{
 		inbox:                     manager.InQueue,
+		priorityInbox:             manager.PriorityInQueue,
 		outbox:                    manager.outQueue,
+		priorityOutbox:            manager.priorityOutQueue,
 		Metrics:                   MetricStorage{},
 		hostID:                    manager.Config.HostID,
 		maxPayloadSize:            manager.Config.MaxPayloadSize,
@@ -54,12 +57,12 @@ func (instance *Instance) run() {
 				}
 			}()
 
-			container, ok := instance.inbox.Pop(ctx)
+			container, source, ok := mpmc.PopAny(ctx, instance.priorityInbox, instance.inbox)
 			if !ok {
 				return
 			}
 			// Subtract data size from sum
-			atomics.Subtract(&instance.inbox.ActiveWrite.Load().Metrics.Bytes, parsing.ToUint64(container.Size()))
+			atomics.Subtract(&source.ActiveWrite.Load().Metrics.Bytes, parsing.ToUint64(container.Size()))
 
 			// In-module added fields
 			customFields := make(map[string]any)
@@ -104,8 +107,14 @@ func (instance *Instance) run() {
 
 			totalPackets := len(packets)
 
+			// Route fragments to the output queue matching the source lane
+			targetOutbox := instance.outbox
+			if source == instance.priorityInbox {
+				targetOutbox = instance.priorityOutbox
+			}
+
 			for _, packet := range packets {
-				instance.outbox.PushBlocking(ctx, packet, len(packet))
+				targetOutbox.PushBlocking(ctx, packet, len(packet))
 
 				// Throttle output rate with highly fragmented message
 				if instance.throttlingEnabled && totalPackets > instance.outputThrottlingThreshold {

@@ -50,9 +50,11 @@ type JSONOptions struct {
 		AssemblerQueueSize int `json:"assemblerQueueSize,omitempty"`
 	} `json:"scaling"`
 	Throttling struct {
-		Enabled              bool             `json:"enabled"`
-		MinFragmentThreshold int              `json:"minimumFragmentThreshold"`
-		PerFragmentDelay     parsing.Duration `json:"perFragmentDelay"`
+		Enabled                 bool             `json:"enabled"`
+		MinFragmentThreshold    int              `json:"minimumFragmentThreshold"`
+		PerFragmentDelay        parsing.Duration `json:"perFragmentDelay"`
+		MaximumPacketsPerSecond int              `json:"maxPacketsPerSecond"`
+		MaximumBurstPackets     int              `json:"maxBurstPackets"`
 	} `json:"throttling"`
 }
 

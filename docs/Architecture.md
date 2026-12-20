@@ -24,31 +24,42 @@ Stage 1 - Listener (fixed - no scaling)
   - Journald
 - Reads any metadata (if any) from the specific source and attaches to message.
 - Parses message text and extracts relevant metadata into common format
-- Pushes to central assembly queue
+- Pushes to the standard central assembly queue
 
 Stage 2 - Assembler (dynamic scaling)
 
-- Reads from central assembly queue
+- Reads from the central assembly queue pair (standard and priority lanes)
 - Constructs fragmented messages conforming to output transport protocol
 - Serializes and encrypts fragments
-- Pushes fragments to central sender queue (non-blocking)
+- Pushes fragments to the matching central sender queue (non-blocking)
 
 Stage 3 - Senders (dynamic scaling)
 
-- Reads fragments from center sender queue
+- Reads fragments from the center sender queue pair (standard and priority lanes)
 - Blocks until packet can safely be enqueued at the OS-level
+- Paces standard-lane writes with the shared token bucket (priority lane unpaced)
 - Sends fragments to configured destination
 
 ### Sending Queues
 
-Stage 1 to Stage 2 is a shared ring buffer queue.
+Every stage boundary is a pair of shared ring buffer queues: a standard lane
+and a priority lane. Workers block on either queue and pop whichever yields
+first (priority wins ties).
+
+- Priority producers: heartbeats and internal (self-)log messages.
+- Regular producers: all ingest sources.
+- A priority message is never delayed behind standard traffic. A sustained
+  priority stream could starve the standard lane - accepted, since priority
+  traffic is roughly one message per minute plus sparse internal logs.
+
+Stage 1 to Stage 2 is a shared ring buffer queue pair.
 
 - Contains the common format log message text and metadata.
 - Blocking for file/journal sources on producer side.
 - Non-blocking for syslog sources on producer side.
 - Blocking for consumer side.
 
-Stage 2 to Stage 3 is a shared mostly-unbounded queue.
+Stage 2 to Stage 3 is a shared mostly-unbounded queue pair.
 
 - Contains raw byte slices of actual packet payload.
 - High memory usage/disk usage to ensure messages are not dropped unless absolutely necessary for system stability.
@@ -57,6 +68,12 @@ Stage 2 to Stage 3 is a shared mostly-unbounded queue.
 - Messages shall be buffered in memory until reaching a high water mark, then buffered on disk.
 - High-water watcher shall ensure that the program shall not consume all system memory (triggering oom killer).
   - Disk queue shall be bounded and then dropped when exceeding bounds.
+
+#### Rate Limiting
+
+Standard-lane packet writes are paced by a token bucket shared across all
+output workers (the cap is the total send rate). The priority lane is never
+paced.
 
 ## Receiving Mode
 
